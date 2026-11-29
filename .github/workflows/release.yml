@@ -37,7 +37,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.RELEASE_REF }}
 
@@ -105,10 +105,12 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "$NAME $VERSION: published on npm=$PUBLISHED, GitHub Release=$RELEASED"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.plan.outputs.skip == 'false'
         with:
           node-version: "22"
+          # Newest 22.x, so security releases apply even when the runner caches an older one.
+          check-latest: true
           registry-url: "https://registry.npmjs.org"
           cache: npm
 
