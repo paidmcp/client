@@ -15,6 +15,8 @@
  * that merely mentions payments is never treated as a payment request.
  */
 
+import { reasonFromHttp, rejectionMessage } from "./rejection.js";
+
 export type PaymentRequiredLike = {
   x402Version: number;
   accepts: Array<Record<string, unknown>>;
@@ -145,19 +147,46 @@ function isObject(value: unknown): value is Record<string, unknown> {
 export function payOnlyForToolCalls(
   paidFetch: typeof fetch,
   plainFetch: typeof fetch = fetch,
+  onRejected?: (tool: string, reason: string | null) => void,
 ): typeof fetch {
   return async (input, init) => {
     const request = new Request(input, init);
+    let message: unknown = null;
     if (request.method === "POST") {
       try {
-        const message = JSON.parse(await request.clone().text());
-        if (isObject(message) && message.method === "tools/call") {
-          return paidFetch(request);
-        }
+        message = JSON.parse(await request.clone().text());
       } catch {
         // not a JSON-RPC body
       }
     }
-    return plainFetch(request);
+    if (!isObject(message) || message.method !== "tools/call") {
+      return plainFetch(request);
+    }
+    const response = await paidFetch(request);
+    // paidFetch only hands back a 402 after it sent a payment and the
+    // server refused it. Answer the tool call with the server's reason
+    // instead of a transport error carrying the raw response body.
+    if (response.status !== 402) return response;
+    const tool = isObject(message.params)
+      ? String(message.params.name ?? "tool")
+      : "tool";
+    const reason = reasonFromHttp(response.headers, await response.text());
+    onRejected?.(tool, reason);
+    const headers = new Headers({ "content-type": "application/json" });
+    const session = response.headers.get("mcp-session-id");
+    if (session) headers.set("mcp-session-id", session);
+    return new Response(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: message.id ?? null,
+        result: {
+          isError: true,
+          content: [
+            { type: "text", text: rejectionMessage(`"${tool}"`, reason) },
+          ],
+        },
+      }),
+      { status: 200, headers },
+    );
   };
 }

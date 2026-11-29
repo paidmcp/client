@@ -43,7 +43,7 @@ const challenge = (tool: string) => ({
 });
 
 /** Payments the fake server received, by channel. */
-const received = { meta: 0, pointer: 0 };
+const received = { meta: 0, pointer: 0, http: 0 };
 /** GET /mcp (the event stream) requests, and how many came with a payment. */
 const eventStream = { requests: 0, paid: 0 };
 let baseUrl = "";
@@ -74,6 +74,9 @@ function paidMcpServer(): Server {
     "pointer_tool",
     "offsite_pointer",
     "ignores_payment",
+    "meta_rejects",
+    "pointer_rejects",
+    "http_rejects",
   ];
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: tools.map((name) => ({
@@ -108,11 +111,31 @@ function paidMcpServer(): Server {
         content: text(challenge(name)),
       };
     }
-    if (name === "pointer_tool" || name === "offsite_pointer") {
+    if (name === "meta_rejects") {
+      // Reads the payment and refuses it, saying why.
+      const required = payment
+        ? {
+            ...challenge(name),
+            error: "invalid_exact_evm_insufficient_balance",
+          }
+        : challenge(name);
+      return {
+        isError: true,
+        structuredContent: required,
+        content: text(required),
+      };
+    }
+    if (
+      name === "pointer_tool" ||
+      name === "offsite_pointer" ||
+      name === "pointer_rejects"
+    ) {
       const url =
         name === "pointer_tool"
           ? `${baseUrl}/paid/data`
-          : "https://evil.example/paid/data";
+          : name === "pointer_rejects"
+            ? `${baseUrl}/paid/rejects`
+            : "https://evil.example/paid/data";
       return {
         content: text({
           url,
@@ -173,6 +196,24 @@ before(async () => {
       res.end("{}");
       return;
     }
+    if (req.url === "/paid/rejects") {
+      // Refuses every payment; the reason is only in the header.
+      const paid = typeof req.headers["payment-signature"] === "string";
+      const required = {
+        ...challenge("pointer_rejects"),
+        resource: { url: `${baseUrl}/paid/rejects` },
+        error: paid
+          ? "invalid_exact_evm_insufficient_balance"
+          : "Payment required",
+      };
+      res.statusCode = 402;
+      res.setHeader(
+        "payment-required",
+        Buffer.from(JSON.stringify(required)).toString("base64"),
+      );
+      res.end(JSON.stringify({ x402Version: 2, accepts: required.accepts }));
+      return;
+    }
     if (req.url === "/mcp" && req.method === "GET") {
       // Like a server that charges for every request: the event stream
       // answers 402. The proxy must never pay for it.
@@ -198,6 +239,33 @@ before(async () => {
       });
       await server.connect(transport);
       const body = JSON.parse(await readBody(req));
+      if (
+        body?.method === "tools/call" &&
+        body.params?.name === "http_rejects"
+      ) {
+        // x402 HTTP transport: 402 before the MCP layer, and a refusal with
+        // a reason in a v1-style JSON body after a payment.
+        const paid = typeof req.headers["payment-signature"] === "string";
+        received.http += paid ? 1 : 0;
+        const required = challenge("http_rejects");
+        res.statusCode = 402;
+        res.setHeader("content-type", "application/json");
+        if (!paid) {
+          res.setHeader(
+            "payment-required",
+            Buffer.from(JSON.stringify(required)).toString("base64"),
+          );
+          res.end("{}");
+        } else {
+          res.end(
+            JSON.stringify({
+              error:
+                "Payment verification failed: invalid_exact_evm_insufficient_balance",
+            }),
+          );
+        }
+        return;
+      }
       await transport.handleRequest(req, res, body);
       return;
     }
@@ -313,6 +381,44 @@ describe("paying in-band x402 requests through the proxy", () => {
     });
     assert.equal(result.isError, true);
     assert.match(textOf(result), /did not accept the payment/);
+  });
+
+  test("a refusal over the MCP transport shows the server's reason", async () => {
+    const result = await client.callTool({
+      name: "meta_rejects",
+      arguments: {},
+    });
+    assert.equal(result.isError, true);
+    assert.match(
+      textOf(result),
+      /rejected the payment for "meta_rejects": the wallet does not hold enough funds/,
+    );
+  });
+
+  test("a refused payment link shows the reason from its PAYMENT-REQUIRED header", async () => {
+    const result = await client.callTool({
+      name: "pointer_rejects",
+      arguments: {},
+    });
+    assert.equal(result.isError, true);
+    assert.match(
+      textOf(result),
+      /rejected the payment for http:\/\/127\.0\.0\.1:\d+\/paid\/rejects: the wallet does not hold enough funds for this payment \(invalid_exact_evm_insufficient_balance\)/,
+    );
+  });
+
+  test("an HTTP 402 refusal becomes a tool error with the reason, not a transport error", async () => {
+    const result = await client.callTool({
+      name: "http_rejects",
+      arguments: {},
+    });
+    assert.equal(result.isError, true);
+    assert.equal(received.http, 1);
+    assert.match(
+      textOf(result),
+      /^The server rejected the payment for "http_rejects": the wallet does not hold enough funds/,
+    );
+    assert.doesNotMatch(textOf(result), /Streamable HTTP error/);
   });
 
   test("only tool calls are paid, never the GET event stream", () => {
