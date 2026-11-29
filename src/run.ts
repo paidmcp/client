@@ -33,6 +33,12 @@ import {
   toAtomic,
   x402SpendControls,
 } from "./policy.js";
+import {
+  describeReason,
+  reasonFromHttp,
+  reasonFromObject,
+  rejectionMessage,
+} from "./rejection.js";
 import { version } from "./version.js";
 
 // stdout carries the MCP protocol: every log line must go to stderr.
@@ -159,7 +165,11 @@ export async function runProxy(endpoint: string): Promise<void> {
   );
   await upstream.connect(
     new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`), {
-      fetch: payOnlyForToolCalls(paidFetch),
+      fetch: payOnlyForToolCalls(paidFetch, fetch, (tool, reason) =>
+        log(
+          `server rejected the payment for ${tool}: ${reason ? describeReason(reason) : "no reason given"}`,
+        ),
+      ),
     }),
   );
 
@@ -211,13 +221,13 @@ export async function runProxy(endpoint: string): Promise<void> {
       const unchanged =
         JSON.stringify(again.paymentRequired) ===
         JSON.stringify(paymentRequired);
-      const reason = again.paymentRequired.error;
+      const reason = reasonFromObject(again.paymentRequired);
       log(
-        `server did not accept the payment for ${params.name}: ${unchanged ? "it ignored the payment" : (reason ?? "payment rejected")}`,
+        `server did not accept the payment for ${params.name}: ${unchanged ? "it ignored the payment" : reason ? describeReason(reason) : "no reason given"}`,
       );
       const text = unchanged
         ? `The server did not accept the payment for "${params.name}": it asked for payment again without reading it, so it probably does not support paying inside MCP tool calls (x402 "_meta" payments). The server confirmed no payment; no further payment was attempted. The signed authorization expires on its own and counts toward your spend caps.`
-        : `The server rejected the payment for "${params.name}"${reason ? `: ${reason}` : ""}. No further payment was attempted.`;
+        : rejectionMessage(`"${params.name}"`, reason);
       return { isError: true, content: [{ type: "text", text }] };
     }
     const receipt = (
@@ -258,6 +268,19 @@ export async function runProxy(endpoint: string): Promise<void> {
       headers: { accept: "application/json" },
     });
     const text = await response.text();
+    if (response.status === 402) {
+      // paidFetch sent a payment and the server refused it.
+      const reason = reasonFromHttp(response.headers, text);
+      log(
+        `server rejected the payment for ${request.url}: ${reason ? describeReason(reason) : "no reason given"}`,
+      );
+      return {
+        isError: true,
+        content: [
+          { type: "text", text: rejectionMessage(request.url, reason) },
+        ],
+      };
+    }
     if (!response.ok) {
       return {
         isError: true,
