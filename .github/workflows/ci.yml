@@ -12,10 +12,12 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
+          # Newest 22.x, so security releases apply even when the runner caches an older one.
+          check-latest: true
           cache: npm
       - run: npm ci
       - run: npm run format:check
