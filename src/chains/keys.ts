@@ -2,7 +2,7 @@ import { createKeyPairSignerFromPrivateKeyBytes } from "@solana/kit";
 import WalletManagerEvm from "@tetherto/wdk-wallet-evm";
 import type { ClientEvmSigner } from "@x402/evm";
 import type { ClientSvmSigner } from "@x402/svm";
-import { MODE_DEFAULTS } from "./policy.js";
+import { MODE_DEFAULTS } from "./chains.js";
 import { deriveSolanaPrivateKey } from "./solana-key.js";
 
 export type Signers = {

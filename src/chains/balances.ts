@@ -3,7 +3,7 @@ import {
   getAddressEncoder,
   getProgramDerivedAddress,
 } from "@solana/kit";
-import { type AcceptedAsset, SPL_TOKEN_PROGRAM } from "./policy.js";
+import { type AcceptedAsset, SPL_TOKEN_PROGRAM } from "./chains.js";
 
 const ASSOCIATED_TOKEN_PROGRAM = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL";
 const RPC_TIMEOUT_MS = 8_000;

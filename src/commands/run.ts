@@ -10,36 +10,28 @@ import {
   ListToolsRequestSchema,
   ReadResourceRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import { ExactEvmScheme } from "@x402/evm";
-import { x402Client, wrapFetchWithPayment } from "@x402/fetch";
-import type { PaymentRequired, PaymentRequirements } from "@x402/fetch";
-import { ExactSvmScheme } from "@x402/svm";
-import { BalanceCache } from "./balances.js";
-import { getLedgerPath, loadConfig } from "./config.js";
+import { wrapFetchWithPayment } from "@x402/fetch";
+import type { PaymentRequired } from "@x402/fetch";
+import { BalanceCache } from "../chains/balances.js";
+import { createSigners } from "../chains/keys.js";
+import { getLedgerPath, loadConfig } from "../config.js";
+import { normalizeEndpoint } from "../endpoint.js";
+import { createPaymentClient } from "../payments/client.js";
+import { confirmPayment } from "../payments/confirm.js";
 import {
   type PaymentRequiredLike,
   detectPaymentRequest,
   isSameSitePointer,
   payOnlyForToolCalls,
-} from "./inband.js";
-import { createSigners } from "./keys.js";
-import { SpendLedger } from "./ledger.js";
-import {
-  findAcceptedAsset,
-  formatUsd,
-  normalizeEndpoint,
-  refusalReason,
-  selectRequirement,
-  toAtomic,
-  x402SpendControls,
-} from "./policy.js";
+} from "../payments/inband.js";
+import { SpendLedger } from "../payments/ledger.js";
 import {
   describeReason,
   reasonFromHttp,
   reasonFromObject,
   rejectionMessage,
-} from "./rejection.js";
-import { version } from "./version.js";
+} from "../payments/rejection.js";
+import { version } from "../version.js";
 
 // stdout carries the MCP protocol: every log line must go to stderr.
 const log = (message: string) => console.error(`[paidmcp] ${message}`);
@@ -51,32 +43,17 @@ export async function runProxy(endpoint: string): Promise<void> {
   cfg.warnings.forEach((w) => log(`warning: ${w}`));
   const baseUrl = normalizeEndpoint(endpoint);
   const host = new URL(baseUrl).host;
-  const accepted = cfg.accepted;
-
-  const maxPerCallAtomic = toAtomic(cfg.maxPerCallUsdt);
-  const maxSessionAtomic = toAtomic(cfg.maxSessionUsdt);
-  const maxDailyAtomic = toAtomic(cfg.maxDailyUsdt);
-  const confirmAboveAtomic = toAtomic(cfg.confirmAboveUsdt);
-  const ledger = new SpendLedger(getLedgerPath());
-  let sessionReservedAtomic = 0n;
-  const reservations = new WeakMap<
-    PaymentRequirements,
-    { amount: bigint; day: string }
-  >();
 
   const signers = await createSigners(cfg.seedPhrase, {
-    solana: accepted.some((a) => a.kind === "svm"),
+    solana: cfg.accepted.some((a) => a.kind === "svm"),
   });
-  const ownAddresses = [signers.evm.address, signers.svm?.address].filter(
-    (a): a is NonNullable<typeof a> => Boolean(a),
-  );
-  const balances = new BalanceCache(accepted, {
+  const balances = new BalanceCache(cfg.accepted, {
     evm: signers.evm.address,
     svm: signers.svm?.address,
   });
   await balances.refresh();
   log(
-    `paying from ${signers.evm.address}${signers.svm ? ` (EVM) and ${signers.svm.address} (Solana)` : ""} on ${accepted.map((a) => a.label).join(", ")}`,
+    `paying from ${signers.evm.address}${signers.svm ? ` (EVM) and ${signers.svm.address} (Solana)` : ""} on ${cfg.accepted.map((a) => a.label).join(", ")}`,
   );
 
   const mcp = new Server(
@@ -84,88 +61,15 @@ export async function runProxy(endpoint: string): Promise<void> {
     { capabilities: { tools: {}, resources: {}, prompts: {} } },
   );
 
-  const paymentClient = new x402Client((_version, requirements) =>
-    selectRequirement(requirements, {
-      accepted,
-      maxPerCallAtomic,
-      balances: balances.balances,
-      ownAddresses,
-    }),
-  );
-  const evmScheme = new ExactEvmScheme(signers.evm);
-  for (const asset of accepted) {
-    if (asset.kind === "evm") {
-      paymentClient.register(asset.network, evmScheme);
-    } else if (signers.svm) {
-      paymentClient.register(
-        asset.network,
-        new ExactSvmScheme(signers.svm, { rpcUrl: asset.rpcUrl }),
-      );
-    }
-  }
-  paymentClient.setSpendControls(
-    x402SpendControls({ maxPerCallUsdt: cfg.maxPerCallUsdt, accepted }),
-  );
-
-  paymentClient.onBeforePaymentCreation(async (ctx) => {
-    const requirement = ctx.selectedRequirements;
-    const amount = BigInt(requirement.amount);
-    // Checked again here because createPaymentPayload can also be reached
-    // without the selector's filtering.
-    const refusal = refusalReason(requirement, { accepted, ownAddresses });
-    const asset = findAcceptedAsset(requirement, accepted);
-    if (refusal || !asset) {
-      return { abort: true, reason: `Refused: ${refusal}` };
-    }
-    if (amount > maxPerCallAtomic) {
-      return {
-        abort: true,
-        reason: `${formatUsd(amount)} is above your per-call cap (maxPerCallUsdt)`,
-      };
-    }
-    // Reserve before anything awaits, so parallel calls cannot overshoot.
-    if (sessionReservedAtomic + amount > maxSessionAtomic) {
-      return {
-        abort: true,
-        reason: `Session cap reached (maxSessionUsdt=${cfg.maxSessionUsdt}). Restart the MCP server to reset it.`,
-      };
-    }
-    const day = ledger.reserve(amount, maxDailyAtomic);
-    if (!day) {
-      return {
-        abort: true,
-        reason: `Daily cap reached (maxDailyUsdt=${cfg.maxDailyUsdt}, UTC day).`,
-      };
-    }
-    sessionReservedAtomic += amount;
-    reservations.set(requirement, { amount, day });
-
-    if (amount >= confirmAboveAtomic) {
-      const decision = await confirmPayment(
-        mcp,
-        `Pay ${formatUsd(amount)} in ${asset.label} to ${host}?`,
-        cfg.confirmAboveUsdt,
-      );
-      if (!decision.approved) {
-        releaseReservation(requirement);
-        return { abort: true, reason: decision.reason };
-      }
-    }
-    return undefined;
-  });
-  paymentClient.onPaymentCreationFailure(async (ctx) => {
-    releaseReservation(ctx.selectedRequirements);
-    return undefined;
-  });
-  paymentClient.onAfterPaymentCreation(async (ctx) => {
-    const amount = BigInt(ctx.selectedRequirements.amount);
-    balances.spend(ctx.selectedRequirements.network, amount);
-    const label =
-      findAcceptedAsset(ctx.selectedRequirements, accepted)?.label ??
-      ctx.selectedRequirements.network;
-    log(
-      `signed payment of ${formatUsd(amount)} in ${label}; session total ${formatUsd(sessionReservedAtomic)}, today ${formatUsd(ledger.spentToday())}`,
-    );
+  const paymentClient = createPaymentClient({
+    accepted: cfg.accepted,
+    limits: cfg,
+    signers,
+    balances,
+    ledger: new SpendLedger(getLedgerPath()),
+    confirm: (message) => confirmPayment(mcp, message, cfg.confirmAboveUsdt),
+    payee: host,
+    log,
   });
 
   const paidFetch = wrapFetchWithPayment(fetch, paymentClient);
@@ -338,54 +242,4 @@ export async function runProxy(endpoint: string): Promise<void> {
   // Exit with the MCP client instead of lingering on the upstream stream.
   process.stdin.on("end", () => process.exit(0));
   await mcp.connect(transport);
-
-  function releaseReservation(requirement: PaymentRequirements): void {
-    const reservation = reservations.get(requirement);
-    if (!reservation) return;
-    reservations.delete(requirement);
-    sessionReservedAtomic -= reservation.amount;
-    ledger.release(reservation.amount, reservation.day);
-  }
-}
-
-/**
- * Asks the user through their MCP client (elicitation). Payments are never
- * approved silently: if the client cannot show prompts, the payment is
- * refused with instructions for raising the confirmation threshold.
- */
-export async function confirmPayment(
-  mcp: Pick<Server, "getClientCapabilities" | "elicitInput">,
-  message: string,
-  confirmAboveUsdt: number,
-): Promise<{ approved: boolean; reason: string }> {
-  if (!mcp.getClientCapabilities()?.elicitation) {
-    return {
-      approved: false,
-      reason: `This payment needs your approval (it is at or above confirmAboveUsdt=${confirmAboveUsdt}), but this MCP client cannot show approval prompts. To allow payments of this size without a prompt, raise "confirmAboveUsdt" in ~/.paidmcp/config.json.`,
-    };
-  }
-  try {
-    const result = await mcp.elicitInput({
-      message,
-      requestedSchema: {
-        type: "object",
-        properties: {
-          approve: {
-            type: "boolean",
-            title: "Approve this payment",
-            default: false,
-          },
-        },
-        required: ["approve"],
-      },
-    });
-    const approved =
-      result.action === "accept" && result.content?.approve === true;
-    return { approved, reason: "Payment was not approved." };
-  } catch (error) {
-    return {
-      approved: false,
-      reason: `Could not get payment approval: ${error instanceof Error ? error.message : String(error)}`,
-    };
-  }
 }

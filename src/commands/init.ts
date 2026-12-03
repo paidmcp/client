@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { createSigners } from "./keys.js";
+import { createSigners } from "../chains/keys.js";
 
 // RPC URLs and token addresses are left out on purpose: they default per
 // networkMode, so switching to "live" needs no other edits.

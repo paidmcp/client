@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { detectPaymentRequest, isSameSitePointer } from "../src/inband.js";
+import {
+  detectPaymentRequest,
+  isSameSitePointer,
+} from "../src/payments/inband.js";
 
 // Real unpaid tools/call results captured from the live directory listings.
 function fixture(name: string) {

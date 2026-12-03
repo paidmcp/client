@@ -1,6 +1,6 @@
-import { loadConfig } from "./config.js";
-import { normalizeEndpoint } from "./policy.js";
-import { version } from "./version.js";
+import { loadConfig } from "../config.js";
+import { normalizeEndpoint } from "../endpoint.js";
+import { version } from "../version.js";
 
 export async function runDoctor(endpoint?: string): Promise<void> {
   const cfg = loadConfig();

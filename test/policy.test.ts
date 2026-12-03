@@ -4,19 +4,33 @@ import { type ClientEvmSigner, ExactEvmScheme } from "@x402/evm";
 import { x402Client } from "@x402/fetch";
 import type { PaymentRequired, PaymentRequirements } from "@x402/fetch";
 import {
+  ARBITRUM_NETWORK,
   BASE_NETWORK_MAINNET,
   BASE_NETWORK_TESTNET,
   MODE_DEFAULTS,
+  OPTIMISM_NETWORK,
   PLASMA_DEFAULTS,
   PLASMA_NETWORK,
-  acceptedAssets,
-  normalizeEndpoint,
+  POLYGON_NETWORK,
+  SOLANA_MAINNET,
+} from "../src/chains/chains.js";
+import { toAtomic } from "../src/money.js";
+import {
+  refusalReason,
   selectRequirement,
-  toAtomic,
   x402SpendControls,
-} from "../src/policy.js";
+} from "../src/payments/policy.js";
+import {
+  EVM_PAYEE,
+  FEE_PAYER,
+  SOL_PAYEE,
+  SOL_USDC,
+  SOL_WALLET,
+  live,
+  testnet,
+  usdcOn,
+} from "./helpers/fixtures.js";
 
-const PAYEE = "0x2222222222222222222222222222222222222222";
 const USDC_TEST = MODE_DEFAULTS.test.usdcAddress;
 const USDC_LIVE = MODE_DEFAULTS.live.usdcAddress;
 
@@ -26,29 +40,19 @@ function req(overrides: Partial<PaymentRequirements>): PaymentRequirements {
     network: BASE_NETWORK_TESTNET,
     asset: USDC_TEST,
     amount: "1000",
-    payTo: PAYEE,
+    payTo: EVM_PAYEE,
     maxTimeoutSeconds: 60,
     extra: { name: "USDC", version: "2" },
     ...overrides,
   } as PaymentRequirements;
 }
 
-const testAccepted = acceptedAssets({
-  networkMode: "test",
-  usdcAddress: USDC_TEST,
-  usdt0Address: PLASMA_DEFAULTS.usdt0Address,
-});
-const liveAccepted = acceptedAssets({
-  networkMode: "live",
-  usdcAddress: USDC_LIVE,
-  usdt0Address: PLASMA_DEFAULTS.usdt0Address,
-});
 const rich = (network: string) => new Map([[network, 10n ** 12n]]);
 
 describe("selectRequirement", () => {
   test("accepts USDC on the mode's Base network", () => {
     const chosen = selectRequirement([req({})], {
-      accepted: testAccepted,
+      accepted: testnet,
       maxPerCallAtomic: toAtomic(0.25),
       balances: rich(BASE_NETWORK_TESTNET),
     });
@@ -64,7 +68,7 @@ describe("selectRequirement", () => {
     assert.throws(
       () =>
         selectRequirement([other], {
-          accepted: testAccepted,
+          accepted: testnet,
           maxPerCallAtomic: toAtomic(0.25),
           balances: rich(BASE_NETWORK_TESTNET),
         }),
@@ -79,7 +83,7 @@ describe("selectRequirement", () => {
     });
     const usdc = req({ amount: "5000" });
     const chosen = selectRequirement([other, usdc], {
-      accepted: testAccepted,
+      accepted: testnet,
       maxPerCallAtomic: toAtomic(0.25),
       balances: rich(BASE_NETWORK_TESTNET),
     });
@@ -93,7 +97,7 @@ describe("selectRequirement", () => {
     });
     assert.throws(() =>
       selectRequirement([plasma], {
-        accepted: testAccepted,
+        accepted: testnet,
         maxPerCallAtomic: toAtomic(0.25),
         balances: rich(PLASMA_NETWORK),
       }),
@@ -106,7 +110,7 @@ describe("selectRequirement", () => {
       asset: PLASMA_DEFAULTS.usdt0Address,
     });
     const chosen = selectRequirement([plasma], {
-      accepted: liveAccepted,
+      accepted: live,
       maxPerCallAtomic: toAtomic(0.25),
       balances: rich(PLASMA_NETWORK),
     });
@@ -118,7 +122,7 @@ describe("selectRequirement", () => {
       selectRequirement(
         [req({ network: BASE_NETWORK_MAINNET, asset: USDC_LIVE })],
         {
-          accepted: testAccepted,
+          accepted: testnet,
           maxPerCallAtomic: toAtomic(0.25),
           balances: rich(BASE_NETWORK_MAINNET),
         },
@@ -128,7 +132,7 @@ describe("selectRequirement", () => {
       selectRequirement(
         [req({ network: BASE_NETWORK_MAINNET, asset: USDC_TEST })],
         {
-          accepted: liveAccepted,
+          accepted: live,
           maxPerCallAtomic: toAtomic(0.25),
           balances: rich(BASE_NETWORK_MAINNET),
         },
@@ -140,7 +144,7 @@ describe("selectRequirement", () => {
     assert.throws(
       () =>
         selectRequirement([req({ amount: String(toAtomic(0.26)) })], {
-          accepted: testAccepted,
+          accepted: testnet,
           maxPerCallAtomic: toAtomic(0.25),
           balances: rich(BASE_NETWORK_TESTNET),
         }),
@@ -158,7 +162,7 @@ describe("selectRequirement", () => {
     ]) {
       assert.throws(() =>
         selectRequirement([bad], {
-          accepted: testAccepted,
+          accepted: testnet,
           maxPerCallAtomic: toAtomic(0.25),
           balances: rich(BASE_NETWORK_TESTNET),
         }),
@@ -170,7 +174,7 @@ describe("selectRequirement", () => {
     assert.throws(
       () =>
         selectRequirement([req({ amount: "5000" })], {
-          accepted: testAccepted,
+          accepted: testnet,
           maxPerCallAtomic: toAtomic(0.25),
           balances: new Map([[BASE_NETWORK_TESTNET, 4999n]]),
         }),
@@ -179,40 +183,12 @@ describe("selectRequirement", () => {
   });
 });
 
-describe("normalizeEndpoint", () => {
-  test("requires https except for localhost", () => {
-    assert.throws(() => normalizeEndpoint("http://example.com"), /plain http/);
-    assert.equal(
-      normalizeEndpoint("http://localhost:4021"),
-      "http://localhost:4021",
-    );
-    assert.equal(
-      normalizeEndpoint("http://127.0.0.1:4021/"),
-      "http://127.0.0.1:4021",
-    );
-  });
-
-  test("strips a trailing /mcp and slashes", () => {
-    assert.equal(normalizeEndpoint("https://host.dev/mcp"), "https://host.dev");
-    assert.equal(
-      normalizeEndpoint("https://host.dev/api/"),
-      "https://host.dev/api",
-    );
-  });
-
-  test("rejects credentials, queries and invalid URLs", () => {
-    assert.throws(() => normalizeEndpoint("https://u:p@host.dev"));
-    assert.throws(() => normalizeEndpoint("https://host.dev?x=1"));
-    assert.throws(() => normalizeEndpoint("not a url"));
-  });
-});
-
 describe("x402SpendControls with the real x402 client", () => {
   const signer: ClientEvmSigner = {
     address: "0x1111111111111111111111111111111111111111",
     signTypedData: async () => `0x${"11".repeat(65)}`,
   };
-  const liveCfg = { maxPerCallUsdt: 0.25, accepted: liveAccepted };
+  const liveCfg = { maxPerCallUsdt: 0.25, accepted: live };
   const paymentRequired = (requirement: PaymentRequirements) =>
     ({
       x402Version: 2,
@@ -265,6 +241,173 @@ describe("x402SpendControls with the real x402 client", () => {
         paymentRequired(usdc(0.3)),
       ),
       /maxAmountPerPayment/,
+    );
+  });
+});
+
+function liveReq(overrides: Partial<PaymentRequirements>): PaymentRequirements {
+  return {
+    scheme: "exact",
+    network: BASE_NETWORK_MAINNET,
+    asset: MODE_DEFAULTS.live.usdcAddress,
+    amount: "1000",
+    payTo: EVM_PAYEE,
+    maxTimeoutSeconds: 60,
+    extra: { name: "USD Coin", version: "2" },
+    ...overrides,
+  } as PaymentRequirements;
+}
+
+function solReq(overrides: Partial<PaymentRequirements> = {}) {
+  return liveReq({
+    network: SOLANA_MAINNET,
+    asset: SOL_USDC,
+    payTo: SOL_PAYEE,
+    extra: { feePayer: FEE_PAYER },
+    ...overrides,
+  });
+}
+
+const richEverywhere = new Map(live.map((a) => [a.network, 10n ** 12n]));
+const select = (
+  requirements: PaymentRequirements[],
+  balances: ReadonlyMap<string, bigint> = richEverywhere,
+) =>
+  selectRequirement(requirements, {
+    accepted: live,
+    maxPerCallAtomic: toAtomic(0.25),
+    balances,
+    ownAddresses: [SOL_WALLET],
+  });
+
+describe("selectRequirement across chains", () => {
+  test("pays USDC on Polygon, Arbitrum and Optimism in live mode", () => {
+    for (const network of [
+      POLYGON_NETWORK,
+      ARBITRUM_NETWORK,
+      OPTIMISM_NETWORK,
+    ]) {
+      const chosen = select([liveReq({ network, asset: usdcOn(network) })]);
+      assert.equal(chosen.network, network);
+    }
+  });
+
+  test("never pays on mainnets in test mode", () => {
+    for (const r of [
+      liveReq({ network: POLYGON_NETWORK, asset: usdcOn(POLYGON_NETWORK) }),
+      solReq(),
+    ]) {
+      assert.throws(
+        () =>
+          selectRequirement([r], {
+            accepted: testnet,
+            maxPerCallAtomic: toAtomic(0.25),
+            balances: richEverywhere,
+          }),
+        /does not pay with/,
+      );
+    }
+  });
+
+  test("refuses another chain's USDC contract", () => {
+    assert.throws(
+      () =>
+        select([
+          liveReq({
+            network: POLYGON_NETWORK,
+            asset: usdcOn(ARBITRUM_NETWORK),
+          }),
+        ]),
+      /does not pay with/,
+    );
+  });
+
+  test("picks the cheapest option, and the earlier chain on a tie", () => {
+    const base = liveReq({ amount: "1000" });
+    const polygon = liveReq({
+      network: POLYGON_NETWORK,
+      asset: usdcOn(POLYGON_NETWORK),
+      amount: "1000",
+    });
+    const solana = solReq({ amount: "900" });
+    assert.equal(select([polygon, base]).network, BASE_NETWORK_MAINNET);
+    assert.equal(select([polygon, base, solana]).network, SOLANA_MAINNET);
+  });
+
+  test("uses a chain that has the funds", () => {
+    const balances = new Map([[POLYGON_NETWORK, 5000n]]);
+    const chosen = select(
+      [
+        liveReq({}),
+        liveReq({ network: POLYGON_NETWORK, asset: usdcOn(POLYGON_NETWORK) }),
+      ],
+      balances,
+    );
+    assert.equal(chosen.network, POLYGON_NETWORK);
+    assert.throws(
+      () => select([liveReq({}), solReq()], balances),
+      /Insufficient balance for \$0\.001 in USDC on Base or USDC on Solana/,
+    );
+  });
+
+  test("refuses other payment flows and the zero address as payee", () => {
+    assert.equal(
+      refusalReason(liveReq({ extra: { paymentFlow: "escrow" } }), {
+        accepted: live,
+      }),
+      "unsupported payment flow",
+    );
+    assert.equal(
+      refusalReason(liveReq({ payTo: `0x${"0".repeat(40)}` }), {
+        accepted: live,
+      }),
+      "invalid payee",
+    );
+    assert.equal(
+      refusalReason(liveReq({ extra: { paymentFlow: "authorization" } }), {
+        accepted: live,
+      }),
+      undefined,
+    );
+  });
+});
+
+describe("Solana payment rules", () => {
+  const reason = (r: PaymentRequirements) =>
+    refusalReason(r, { accepted: live, ownAddresses: [SOL_WALLET] });
+
+  test("says why an offer in an accepted token was refused", () => {
+    assert.throws(
+      () => select([solReq({ extra: {} })]),
+      /refused \(USDC on Solana: missing or invalid fee payer\)\. No payment was made/,
+    );
+  });
+
+  test("accepts USDC with a facilitator as fee payer", () => {
+    assert.equal(reason(solReq()), undefined);
+    assert.equal(select([solReq()]).network, SOLANA_MAINNET);
+  });
+
+  test("never lets the wallet be the fee payer", () => {
+    assert.equal(
+      reason(solReq({ extra: { feePayer: SOL_WALLET } })),
+      "the fee payer is this wallet",
+    );
+    assert.equal(reason(solReq({ extra: {} })), "missing or invalid fee payer");
+    assert.equal(
+      reason(solReq({ extra: { feePayer: "0x1234" } })),
+      "missing or invalid fee payer",
+    );
+  });
+
+  test("checks the payee is a Solana address", () => {
+    assert.equal(reason(solReq({ payTo: EVM_PAYEE })), "invalid payee");
+  });
+
+  test("compares mints exactly: base58 is case-sensitive", () => {
+    assert.equal(
+      reason(solReq({ asset: SOL_USDC.toLowerCase() })),
+      "unsupported token or network",
     );
   });
 });

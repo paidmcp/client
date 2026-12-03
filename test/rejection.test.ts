@@ -5,7 +5,7 @@ import {
   reasonFromHttp,
   reasonFromObject,
   rejectionMessage,
-} from "../src/rejection.js";
+} from "../src/payments/rejection.js";
 
 const encode = (value: unknown) =>
   Buffer.from(JSON.stringify(value)).toString("base64");

@@ -9,14 +9,8 @@ import {
   type ChainKey,
   MODE_DEFAULTS,
   acceptedAssets,
-  isLocalHost,
-} from "./policy.js";
-
-export {
-  BASE_NETWORK_MAINNET,
-  BASE_NETWORK_TESTNET,
-  PLASMA_NETWORK,
-} from "./policy.js";
+} from "./chains/chains.js";
+import { isLocalHost } from "./endpoint.js";
 
 const evmAddress = z.string().regex(/^0x[a-fA-F0-9]{40}$/);
 

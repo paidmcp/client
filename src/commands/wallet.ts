@@ -1,16 +1,7 @@
-import { tokenBalance } from "./balances.js";
-import { loadConfig } from "./config.js";
-import { createSigners } from "./keys.js";
-
-function formatUnits(value: bigint, decimals = 6): string {
-  const base = 10n ** BigInt(decimals);
-  const whole = value / base;
-  const frac = (value % base)
-    .toString()
-    .padStart(decimals, "0")
-    .replace(/0+$/, "");
-  return frac ? `${whole}.${frac}` : `${whole}`;
-}
+import { tokenBalance } from "../chains/balances.js";
+import { createSigners } from "../chains/keys.js";
+import { loadConfig } from "../config.js";
+import { formatUnits } from "../money.js";
 
 export async function showWallet(): Promise<void> {
   const cfg = loadConfig();
