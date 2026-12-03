@@ -5,7 +5,7 @@ import {
   reasonFromHttp,
   reasonFromObject,
   rejectionMessage,
-} from "../src/rejection.js";
+} from "../src/payments/rejection.js";
 
 const encode = (value: unknown) =>
   Buffer.from(JSON.stringify(value)).toString("base64");
@@ -71,6 +71,12 @@ describe("describeReason", () => {
     assert.equal(
       describeReason("invalid_exact_evm_insufficient_balance"),
       "the wallet does not hold enough funds for this payment (invalid_exact_evm_insufficient_balance)",
+    );
+    assert.match(
+      describeReason(
+        "Payment verification failed: invalid_exact_svm_transaction_simulation_failed",
+      ),
+      /^the Solana transfer failed in simulation, most often because the wallet holds too little USDC on Solana \(Payment/,
     );
     assert.match(
       describeReason("invalid_exact_evm_payload_signature"),

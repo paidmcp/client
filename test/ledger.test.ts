@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, describe, test } from "node:test";
-import { SpendLedger } from "../src/ledger.js";
+import { SpendLedger } from "../src/payments/ledger.js";
 
 const dir = mkdtempSync(join(tmpdir(), "paidmcp-ledger-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -47,7 +47,10 @@ describe("SpendLedger", () => {
   test("concurrent processes cannot overshoot the cap", async () => {
     const path = join(dir, "f.json");
     const worker = join(dir, "worker.ts");
-    const ledgerModule = resolve(import.meta.dirname, "../src/ledger.ts");
+    const ledgerModule = resolve(
+      import.meta.dirname,
+      "../src/payments/ledger.ts",
+    );
     writeFileSync(
       worker,
       `import { SpendLedger } from ${JSON.stringify(ledgerModule)};

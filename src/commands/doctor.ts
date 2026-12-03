@@ -1,14 +1,13 @@
-import { loadConfig } from "./config.js";
-import { normalizeEndpoint } from "./policy.js";
-import { version } from "./version.js";
+import { loadConfig } from "../config.js";
+import { normalizeEndpoint } from "../endpoint.js";
+import { version } from "../version.js";
 
 export async function runDoctor(endpoint?: string): Promise<void> {
   const cfg = loadConfig();
   console.log("paidmcp doctor");
   console.log("- config loaded:", cfg.networkMode, "mode");
-  console.log("- base rpc:", cfg.baseRpcUrl);
-  if (cfg.networkMode === "live") {
-    console.log("- plasma rpc:", cfg.plasmaRpcUrl);
+  for (const asset of cfg.accepted) {
+    console.log(`- pays in ${asset.label} (rpc ${asset.rpcUrl})`);
   }
   console.log(
     `- caps (USD): per call ${cfg.maxPerCallUsdt}, per session ${cfg.maxSessionUsdt}, per day ${cfg.maxDailyUsdt}; confirm at ${cfg.confirmAboveUsdt}+`,

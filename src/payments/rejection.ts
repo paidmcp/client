@@ -20,6 +20,10 @@ const KNOWN: Array<[RegExp, string]> = [
     /expired|valid_?before|valid_?after|too (late|early)/i,
     "the payment authorization is outside its valid time window",
   ],
+  [
+    /svm_transaction_simulation_failed/i,
+    "the Solana transfer failed in simulation, most often because the wallet holds too little USDC on Solana",
+  ],
   [/nonce|already used|replay/i, "this payment authorization was already used"],
   [/signature/i, "the payment signature is invalid"],
 ];

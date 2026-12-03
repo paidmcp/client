@@ -1,6 +1,6 @@
 {
   "name": "paidmcp-client",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "private": false,
   "type": "module",
   "description": "Local stdio proxy for paid MCP servers with x402 handling.",
@@ -22,10 +22,14 @@
     "payments",
     "usdc",
     "usdt",
-    "stablecoin"
+    "stablecoin",
+    "solana",
+    "polygon",
+    "arbitrum",
+    "optimism"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=20.18"
   },
   "files": [
     "dist"
@@ -42,7 +46,7 @@
     "prepare": "npm run build",
     "prepublishOnly": "npm run check",
     "start": "node dist/cli.js",
-    "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\" \"scripts/**/*.mjs\" --max-warnings=0",
+    "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\" --max-warnings=0",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "node --import tsx --test test/*.test.ts",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,md,yml,yaml}\"",
@@ -53,19 +57,15 @@
     "wallet:import": "node dist/cli.js wallet:import",
     "doctor": "node dist/cli.js doctor",
     "connect": "node dist/cli.js connect",
-    "run": "node dist/cli.js run",
-    "test:paid-fetch": "node scripts/tests/paid-fetch.smoke.mjs http://localhost:4021",
-    "debug:x402-base": "node scripts/debug/x402-base-flow.debug.mjs",
-    "debug:x402-plasma": "node scripts/debug/x402-plasma-flow.debug.mjs",
-    "debug:plasma-facilitators": "node scripts/debug/plasma-facilitator-compare.debug.mjs",
-    "debug:facilitator-matrix": "node scripts/debug/facilitator-matrix.debug.mjs",
-    "debug:settle-resource-url": "node scripts/debug/settle-resource-url.debug.mjs"
+    "run": "node dist/cli.js run"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@solana/kit": "^8.6.0",
     "@tetherto/wdk-wallet-evm": "^1.0.0-beta.12",
-    "@x402/evm": "^2.31.0",
-    "@x402/fetch": "^2.31.0",
+    "@x402/evm": "^2.33.0",
+    "@x402/fetch": "^2.33.0",
+    "@x402/svm": "^2.33.0",
     "bip39": "^3.1.0",
     "commander": "^14.0.3",
     "zod": "^4.4.3"
@@ -79,5 +79,8 @@
     "tsx": "^4.22.3",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.46.4"
+  },
+  "overrides": {
+    "ws": "^8.23.1"
   }
 }

@@ -1,6 +1,7 @@
 // End to end: MCP client -> paidmcp proxy (stdio, real CLI) -> a local fake
 // paid MCP server that mimics each payment style found in the directory.
-// A fake Base Sepolia RPC reports a USDC balance; nothing touches a chain.
+// A fake RPC (helpers/fake-chain.ts) reports balances on Base Sepolia and
+// Solana devnet; nothing touches a chain.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import {
@@ -20,9 +21,14 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
+import {
+  SOLANA_DEVNET,
+  isValidSolanaPayment,
+  solanaRequirement,
+  startFakeRpc,
+} from "./helpers/fake-chain.js";
+import { SEED } from "./helpers/fixtures.js";
 
-const SEED =
-  "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
 const USDC_SEPOLIA = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
 const PAY_TO = "0x2222222222222222222222222222222222222222";
 
@@ -43,7 +49,7 @@ const challenge = (tool: string) => ({
 });
 
 /** Payments the fake server received, by channel. */
-const received = { meta: 0, pointer: 0, http: 0 };
+const received = { meta: 0, pointer: 0, http: 0, solana: 0 };
 /** GET /mcp (the event stream) requests, and how many came with a payment. */
 const eventStream = { requests: 0, paid: 0 };
 let baseUrl = "";
@@ -77,6 +83,7 @@ function paidMcpServer(): Server {
     "meta_rejects",
     "pointer_rejects",
     "http_rejects",
+    "solana_tool",
   ];
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: tools.map((name) => ({
@@ -109,6 +116,31 @@ function paidMcpServer(): Server {
         isError: true,
         structuredContent: challenge(name),
         content: text(challenge(name)),
+      };
+    }
+    if (name === "solana_tool") {
+      if (payment && isValidSolanaPayment(payment)) {
+        received.solana += 1;
+        return {
+          content: text({ answer: "sol" }),
+          _meta: {
+            "x402/payment-response": {
+              success: true,
+              transaction: "5".repeat(87),
+              network: SOLANA_DEVNET,
+            },
+          },
+        };
+      }
+      const required = {
+        ...challenge(name),
+        accepts: [solanaRequirement],
+        ...(payment ? { error: "invalid_exact_svm_payload" } : {}),
+      };
+      return {
+        isError: true,
+        structuredContent: required,
+        content: text(required),
       };
     }
     if (name === "meta_rejects") {
@@ -275,27 +307,9 @@ before(async () => {
   await new Promise<void>((r) => mcpHttp.listen(0, "127.0.0.1", r));
   baseUrl = `http://127.0.0.1:${(mcpHttp.address() as AddressInfo).port}`;
 
-  rpcHttp = createServer(async (req, res) => {
-    const message = JSON.parse(await readBody(req));
-    const answer = (m: { id: unknown; method: string }) => ({
-      jsonrpc: "2.0",
-      id: m.id,
-      result:
-        m.method === "eth_chainId"
-          ? "0x14a34"
-          : m.method === "eth_call"
-            ? `0x${(10n ** 12n).toString(16).padStart(64, "0")}`
-            : "0x1",
-    });
-    res.setHeader("content-type", "application/json");
-    res.end(
-      JSON.stringify(
-        Array.isArray(message) ? message.map(answer) : answer(message),
-      ),
-    );
-  });
-  await new Promise<void>((r) => rpcHttp.listen(0, "127.0.0.1", r));
-  const rpcUrl = `http://127.0.0.1:${(rpcHttp.address() as AddressInfo).port}`;
+  const rpc = await startFakeRpc();
+  rpcHttp = rpc.server;
+  const rpcUrl = rpc.url;
 
   home = mkdtempSync(join(tmpdir(), "paidmcp-e2e-"));
   mkdirSync(join(home, ".paidmcp"));
@@ -305,6 +319,7 @@ before(async () => {
       seedPhrase: SEED,
       networkMode: "test",
       baseRpcUrl: rpcUrl,
+      rpcUrls: { solana: rpcUrl },
       maxPerCallUsdt: 0.25,
       maxSessionUsdt: 5,
       maxDailyUsdt: 10,
@@ -351,6 +366,16 @@ describe("paying in-band x402 requests through the proxy", () => {
     assert.equal(result.isError, undefined);
     assert.match(textOf(result), /"answer":42/);
     assert.equal(received.meta, 1);
+  });
+
+  test("Solana: signs a USDC transfer that the facilitator pays the fee for", async () => {
+    const result = await client.callTool({
+      name: "solana_tool",
+      arguments: {},
+    });
+    assert.equal(result.isError, undefined, textOf(result));
+    assert.match(textOf(result), /"answer":"sol"/);
+    assert.equal(received.solana, 1);
   });
 
   test("pointer style: pays the linked URL and returns its data", async () => {

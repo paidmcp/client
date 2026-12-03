@@ -1,4 +1,4 @@
-import { normalizeEndpoint } from "./policy.js";
+import { normalizeEndpoint } from "../endpoint.js";
 
 function serverNameFromEndpoint(endpoint: string): string {
   const host = new URL(endpoint).hostname.toLowerCase();

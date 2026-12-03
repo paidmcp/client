@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 import { Command } from "commander";
-import { printConnectSnippet } from "./connect.js";
-import { runDoctor } from "./doctor.js";
-import { init } from "./init.js";
-import { importWallet } from "./init.js";
-import { runProxy } from "./run.js";
+import { printConnectSnippet } from "./commands/connect.js";
+import { runDoctor } from "./commands/doctor.js";
+import { importWallet, init } from "./commands/init.js";
+import { runProxy } from "./commands/run.js";
 import { version } from "./version.js";
-import { showWallet } from "./wallet.js";
+import { showWallet } from "./commands/wallet.js";
 
 const program = new Command();
 program

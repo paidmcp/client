@@ -14,6 +14,26 @@ npm run check
 npm run format:check
 ```
 
+## Project layout
+
+```text
+src/
+  cli.ts            command-line entry point
+  config.ts         reads and validates ~/.paidmcp/config.json
+  endpoint.ts       endpoint URL checks (https only, except localhost)
+  money.ts          USD amounts in 6-decimal atomic units
+  commands/         one file per CLI command (init, wallet, doctor, connect, run)
+  chains/           supported chains and tokens, keys, balances
+  payments/         payment policy, the x402 payment client, caps ledger,
+                    approvals, in-band payment detection, refusal reasons
+test/
+  <module>.test.ts  unit tests, one file per module
+  e2e.test.ts       the real CLI against a fake paid MCP server
+  helpers/          shared fixtures and the fake chain RPC
+```
+
+Every payment goes through `src/payments/client.ts`. A change to what the client will pay belongs in `src/payments/policy.ts`, with a test.
+
 ## Pull request checklist
 
 - Clear title and summary
@@ -23,7 +43,7 @@ npm run format:check
 
 ## Releasing (maintainers)
 
-Releases are automatic. To ship a new version, bump `version` in `package.json` and merge to `main`:
+Releases are automatic. To ship a new version, add its notes to `CHANGELOG.md`, bump `version` in `package.json` and merge to `main`:
 
 ```bash
 npm version minor --no-git-tag-version
