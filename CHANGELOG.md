@@ -8,18 +8,20 @@ All notable changes to `paidmcp-client`. Versions follow [Semantic Versioning](h
 
 - Pays on more chains: USDC on Polygon, Arbitrum, Optimism and Solana in live mode, and USDC on Solana devnet in test mode, next to USDC on Base and USDT0 on Plasma. The same caps and approvals cover every chain.
 - A Solana address from the same seed phrase (`m/44'/501'/0'/0'`, the account Phantom and Solflare open). `wallet` and `init` show it.
-- Config: `networks` limits which chains are used; `rpcUrls` sets an RPC per chain (https only, except localhost).
+- Config: `networks` limits which chains are used; `rpcUrls` sets an RPC per chain (https only, except localhost). An older `baseRpcUrl` or `plasmaRpcUrl` over plain http still works, with a warning.
 
 ### Changed
 
+- Requires Node.js 20.18 or newer (needed by the Solana library).
 - When a server accepts several chains, the cheapest option you can afford is paid, preferring Base on a tie.
 - Balances are read in parallel and cached for 15 seconds, instead of queried on every tool call.
 - A refused offer in a supported token now says why (for example a missing Solana fee payer).
+- `wallet` and `init` print `EVM address:` and `Solana address:` instead of `Address:`, and list a balance per chain.
 
 ### Security
 
 - Only the plain x402 `exact` flow is signed. Solana mints are compared exactly (base58 is case-sensitive). On Solana the server's facilitator must pay the network fee; an offer that names this wallet as fee payer is refused. EVM payments to the zero address are refused.
-- `npm audit` reports no vulnerabilities (`cross-spawn` 7.1.2, `ws` 8.23.1).
+- Dependencies: `cross-spawn` updated to 7.1.2. The `ws` advisory comes through ethers and viem; it affects WebSocket connections only, and the client uses plain HTTP RPC, so that code is never loaded. (The repository pins `ws` 8.23.1 with an npm override, which does not apply to installs from npm.)
 
 ### Removed
 

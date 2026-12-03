@@ -9,7 +9,7 @@ Use it when you want spend caps, payment approvals, and guided onboarding. You c
 
 ## Requirements
 
-- Node.js 20+ (22 recommended)
+- Node.js 20.18+ (22 recommended)
 - npm
 
 ## Install

@@ -32,7 +32,16 @@ describe("config", () => {
     assert.equal(rpc.arbitrum, "https://arb1.arbitrum.io/rpc");
   });
 
-  test("refuses plain http RPCs except localhost, and unknown chains", () => {
+  test("older http baseRpcUrl/plasmaRpcUrl still load, with a warning", () => {
+    const cfg = resolveConfig({
+      ...base,
+      baseRpcUrl: "http://node.lan:8545",
+    });
+    assert.equal(cfg.accepted[0].rpcUrl, "http://node.lan:8545");
+    assert.match(cfg.warnings.join(), /baseRpcUrl .* uses plain http/);
+  });
+
+  test("refuses plain http in rpcUrls except localhost, and unknown chains", () => {
     assert.throws(() =>
       resolveConfig({ ...base, rpcUrls: { solana: "http://rpc.example" } }),
     );

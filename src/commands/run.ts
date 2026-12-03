@@ -16,7 +16,10 @@ import { BalanceCache } from "../chains/balances.js";
 import { createSigners } from "../chains/keys.js";
 import { getLedgerPath, loadConfig } from "../config.js";
 import { normalizeEndpoint } from "../endpoint.js";
-import { createPaymentClient } from "../payments/client.js";
+import {
+  createPaymentClient,
+  explainPaymentError,
+} from "../payments/client.js";
 import { confirmPayment } from "../payments/confirm.js";
 import {
   type PaymentRequiredLike,
@@ -107,11 +110,7 @@ export async function runProxy(endpoint: string): Promise<void> {
       return await payInBand(request.params, paymentRequest.paymentRequired);
     } catch (error) {
       const raw = error instanceof Error ? error.message : String(error);
-      // x402's own spend-control errors name its internal option; point the
-      // user at the setting they actually control.
-      const message = raw.includes("spendControls.maxAmountPerPayment")
-        ? `The price is above your per-call cap (maxPerCallUsdt=${cfg.maxPerCallUsdt}). Raise "maxPerCallUsdt" in ~/.paidmcp/config.json to allow it.`
-        : raw;
+      const message = explainPaymentError(raw, cfg.maxPerCallUsdt);
       log(`tool call failed: ${raw}`);
       return { isError: true, content: [{ type: "text", text: message }] };
     }

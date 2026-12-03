@@ -148,3 +148,18 @@ export function createPaymentClient(opts: PaymentClientOptions): x402Client {
 
   return paymentClient;
 }
+
+/**
+ * x402's own spend-control errors name its internal options
+ * ("spendControls.maxAmountPerPayment", or the per-asset
+ * "spendControls.allowedAssets maxAmountPerPayment"). Point the user at the
+ * setting they actually control instead.
+ */
+export function explainPaymentError(
+  message: string,
+  maxPerCallUsdt: number,
+): string {
+  return /spendControls\b.*\bmaxAmountPerPayment/.test(message)
+    ? `The price is above your per-call cap (maxPerCallUsdt=${maxPerCallUsdt}). Raise "maxPerCallUsdt" in ~/.paidmcp/config.json to allow it.`
+    : message;
+}

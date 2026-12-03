@@ -18,13 +18,18 @@ const evmAddress = z.string().regex(/^0x[a-fA-F0-9]{40}$/);
 const rpcUrl = z
   .string()
   .url()
-  .refine((value) => {
-    const url = new URL(value);
-    return (
-      url.protocol === "https:" ||
-      (url.protocol === "http:" && isLocalHost(url.hostname))
-    );
-  }, "RPC URLs must use https (plain http is allowed for localhost only)");
+  .refine(
+    isSecureRpcUrl,
+    "RPC URLs must use https (plain http is allowed for localhost only)",
+  );
+
+function isSecureRpcUrl(value: string): boolean {
+  const url = new URL(value);
+  return (
+    url.protocol === "https:" ||
+    (url.protocol === "http:" && isLocalHost(url.hostname))
+  );
+}
 
 const UserConfigSchema = z.object({
   seedPhrase: z.string().min(20),
@@ -33,8 +38,10 @@ const UserConfigSchema = z.object({
   networks: z.array(z.enum(CHAIN_KEYS)).min(1).optional(),
   // Optional overrides; omitted values use the defaults for networkMode.
   rpcUrls: z.partialRecord(z.enum(CHAIN_KEYS), rpcUrl).optional(),
-  baseRpcUrl: rpcUrl.optional(),
-  plasmaRpcUrl: rpcUrl.optional(),
+  // Older settings: plain http still works here (with a warning) so existing
+  // configs keep loading.
+  baseRpcUrl: z.string().url().optional(),
+  plasmaRpcUrl: z.string().url().optional(),
   usdcAddress: evmAddress.optional(),
   usdt0Address: evmAddress.optional(),
   maxPerCallUsdt: z.number().positive().default(0.25),
@@ -101,6 +108,16 @@ export function resolveConfig(raw: unknown): UserConfig {
     parsed.baseRpcUrl && parsed.baseRpcUrl !== otherMode.baseRpcUrl
       ? parsed.baseRpcUrl
       : undefined;
+  for (const [name, value] of [
+    ["baseRpcUrl", parsed.baseRpcUrl],
+    ["plasmaRpcUrl", parsed.plasmaRpcUrl],
+  ] as const) {
+    if (value && !isSecureRpcUrl(value)) {
+      warnings.push(
+        `${name} ${value} uses plain http: anyone on the network can read your address and balances. Use https.`,
+      );
+    }
+  }
   const rpcUrls: Partial<Record<ChainKey, string>> = {
     ...(baseRpcUrl ? { base: baseRpcUrl } : {}),
     ...(parsed.plasmaRpcUrl ? { plasma: parsed.plasmaRpcUrl } : {}),
