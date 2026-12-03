@@ -6,9 +6,8 @@ export async function runDoctor(endpoint?: string): Promise<void> {
   const cfg = loadConfig();
   console.log("paidmcp doctor");
   console.log("- config loaded:", cfg.networkMode, "mode");
-  console.log("- base rpc:", cfg.baseRpcUrl);
-  if (cfg.networkMode === "live") {
-    console.log("- plasma rpc:", cfg.plasmaRpcUrl);
+  for (const asset of cfg.accepted) {
+    console.log(`- pays in ${asset.label} (rpc ${asset.rpcUrl})`);
   }
   console.log(
     `- caps (USD): per call ${cfg.maxPerCallUsdt}, per session ${cfg.maxSessionUsdt}, per day ${cfg.maxDailyUsdt}; confirm at ${cfg.confirmAboveUsdt}+`,

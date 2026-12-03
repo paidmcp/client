@@ -41,9 +41,9 @@ npx paidmcp-client init
 This creates `~/.paidmcp/config.json` with:
 
 - your seed phrase
-- testnet defaults (Base Sepolia) plus spend guardrails
+- testnet defaults (Base Sepolia and Solana devnet) plus spend guardrails
 
-2. Check wallet address and balances:
+2. Check your wallet addresses and balances (one EVM address for every EVM chain, and a Solana address):
 
 ```bash
 npx paidmcp-client wallet
@@ -93,11 +93,34 @@ Set in `~/.paidmcp/config.json` (amounts in US dollars):
 How payments are checked:
 
 - **Approval:** the proxy asks through your MCP client's approval prompt (MCP elicitation). If the client cannot show prompts, the payment is refused with an explanation. It is never approved silently. To allow larger payments without a prompt, raise `confirmAboveUsdt`.
-- **Tokens:** only USDC on Base (Base Sepolia in test mode) and, in live mode, USDT0 on Plasma, at their official contract addresses. A server asking for any other token is refused.
-- **Caps are reserved before signing,** so parallel calls and multiple proxies cannot exceed them. A signed payment counts toward the caps even if the server never collects it.
-- **Test mode never pays on Plasma**, which only has a mainnet.
+- **Tokens:** only the stablecoins in the table below, at their official contract addresses (the same ones the x402 libraries use). A server asking for any other token, or for a token on another chain's contract, is refused.
+- **Caps are reserved before signing,** so parallel calls and multiple proxies cannot exceed them. They apply to all chains together. A signed payment counts toward the caps even if the server never collects it.
+- **Only the plain x402 `exact` payment** (one transfer of the quoted amount, valid for at most 10 minutes) is signed. On Solana the server's facilitator must pay the network fee: an offer that names your own wallet as fee payer is refused, so you never need SOL.
+- **Test mode only pays on testnets.**
+
+## Networks
+
+| Chain    | Token | Test mode     | Live mode |
+| -------- | ----- | ------------- | --------- |
+| Base     | USDC  | Base Sepolia  | yes       |
+| Polygon  | USDC  | no            | yes       |
+| Arbitrum | USDC  | no            | yes       |
+| Optimism | USDC  | no            | yes       |
+| Plasma   | USDT0 | no            | yes       |
+| Solana   | USDC  | Solana devnet | yes       |
 
 Set `"networkMode": "live"` to pay on mainnet. RPC URLs and token addresses follow the mode automatically.
+
+The seed phrase gives you one EVM address (`m/44'/60'/0'/0/0`, shared by every EVM chain) and one Solana address (`m/44'/501'/0'/0'`, the same account Phantom and Solflare open for that phrase). Each chain pays from its own balance. When a server accepts several chains, the proxy pays with the cheapest option you can afford, preferring the chain listed first in the table on a tie.
+
+Optional settings:
+
+| Setting    | Example                                  | What it does                                                                                              |
+| ---------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `networks` | `["base", "solana"]`                     | Pay only on these chains. Default: every chain of the mode.                                               |
+| `rpcUrls`  | `{ "solana": "https://my-rpc.example" }` | Use your own RPC for a chain (`base`, `polygon`, `arbitrum`, `optimism`, `plasma`, `solana`). https only. |
+
+The defaults are public RPCs. They are used to read balances (cached for 15 seconds) and, on Solana, to build the transfer. A private RPC is faster and more reliable, especially for Solana.
 
 ## Supported payment styles
 
@@ -182,7 +205,7 @@ npx paidmcp-client init
 
 ### No balance / payment failure
 
-- verify your wallet has funded USDC (Base) or USDT0 (Plasma)
+- verify your wallet holds the server's token on a chain the server accepts (USDC on Base, Polygon, Arbitrum, Optimism or Solana, or USDT0 on Plasma)
 - verify endpoint URL and network availability
 - run `npx paidmcp-client wallet` to confirm balances are readable
 - run `npx paidmcp-client doctor <endpoint>` for a quick endpoint check

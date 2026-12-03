@@ -212,11 +212,7 @@ describe("x402SpendControls with the real x402 client", () => {
     address: "0x1111111111111111111111111111111111111111",
     signTypedData: async () => `0x${"11".repeat(65)}`,
   };
-  const liveCfg = {
-    networkMode: "live" as const,
-    maxPerCallUsdt: 0.25,
-    usdt0Address: PLASMA_DEFAULTS.usdt0Address,
-  };
+  const liveCfg = { maxPerCallUsdt: 0.25, accepted: liveAccepted };
   const paymentRequired = (requirement: PaymentRequirements) =>
     ({
       x402Version: 2,

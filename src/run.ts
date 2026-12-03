@@ -10,10 +10,11 @@ import {
   ListToolsRequestSchema,
   ReadResourceRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import WalletManagerEvm from "@tetherto/wdk-wallet-evm";
-import { type ClientEvmSigner, ExactEvmScheme } from "@x402/evm";
+import { ExactEvmScheme } from "@x402/evm";
 import { x402Client, wrapFetchWithPayment } from "@x402/fetch";
 import type { PaymentRequired, PaymentRequirements } from "@x402/fetch";
+import { ExactSvmScheme } from "@x402/svm";
+import { BalanceCache } from "./balances.js";
 import { getLedgerPath, loadConfig } from "./config.js";
 import {
   type PaymentRequiredLike,
@@ -21,14 +22,13 @@ import {
   isSameSitePointer,
   payOnlyForToolCalls,
 } from "./inband.js";
+import { createSigners } from "./keys.js";
 import { SpendLedger } from "./ledger.js";
 import {
-  MODE_DEFAULTS,
-  PLASMA_NETWORK,
-  acceptedAssets,
   findAcceptedAsset,
   formatUsd,
   normalizeEndpoint,
+  refusalReason,
   selectRequirement,
   toAtomic,
   x402SpendControls,
@@ -51,9 +51,7 @@ export async function runProxy(endpoint: string): Promise<void> {
   cfg.warnings.forEach((w) => log(`warning: ${w}`));
   const baseUrl = normalizeEndpoint(endpoint);
   const host = new URL(baseUrl).host;
-  const isLive = cfg.networkMode === "live";
-  const baseNetwork = MODE_DEFAULTS[cfg.networkMode].baseNetwork;
-  const accepted = acceptedAssets(cfg);
+  const accepted = cfg.accepted;
 
   const maxPerCallAtomic = toAtomic(cfg.maxPerCallUsdt);
   const maxSessionAtomic = toAtomic(cfg.maxSessionUsdt);
@@ -66,25 +64,20 @@ export async function runProxy(endpoint: string): Promise<void> {
     { amount: bigint; day: string }
   >();
 
-  const baseAccount = await new WalletManagerEvm(cfg.seedPhrase, {
-    provider: cfg.baseRpcUrl,
-  }).getAccount();
-  const plasmaAccount = isLive
-    ? await new WalletManagerEvm(cfg.seedPhrase, {
-        provider: cfg.plasmaRpcUrl,
-      }).getAccount()
-    : null;
-
-  const signer: ClientEvmSigner = {
-    address: baseAccount.address as `0x${string}`,
-    signTypedData: (message) =>
-      baseAccount.signTypedData(
-        message as Parameters<typeof baseAccount.signTypedData>[0],
-      ) as Promise<`0x${string}`>,
-  };
-
-  const balanceByNetwork = new Map<string, bigint>();
-  await refreshBalances();
+  const signers = await createSigners(cfg.seedPhrase, {
+    solana: accepted.some((a) => a.kind === "svm"),
+  });
+  const ownAddresses = [signers.evm.address, signers.svm?.address].filter(
+    (a): a is NonNullable<typeof a> => Boolean(a),
+  );
+  const balances = new BalanceCache(accepted, {
+    evm: signers.evm.address,
+    svm: signers.svm?.address,
+  });
+  await balances.refresh();
+  log(
+    `paying from ${signers.evm.address}${signers.svm ? ` (EVM) and ${signers.svm.address} (Solana)` : ""} on ${accepted.map((a) => a.label).join(", ")}`,
+  );
 
   const mcp = new Server(
     { name: `paidmcp-proxy:${host}`, version },
@@ -95,20 +88,34 @@ export async function runProxy(endpoint: string): Promise<void> {
     selectRequirement(requirements, {
       accepted,
       maxPerCallAtomic,
-      balances: balanceByNetwork,
+      balances: balances.balances,
+      ownAddresses,
     }),
-  ).register(baseNetwork, new ExactEvmScheme(signer));
-  if (isLive) {
-    paymentClient.register(PLASMA_NETWORK, new ExactEvmScheme(signer));
+  );
+  const evmScheme = new ExactEvmScheme(signers.evm);
+  for (const asset of accepted) {
+    if (asset.kind === "evm") {
+      paymentClient.register(asset.network, evmScheme);
+    } else if (signers.svm) {
+      paymentClient.register(
+        asset.network,
+        new ExactSvmScheme(signers.svm, { rpcUrl: asset.rpcUrl }),
+      );
+    }
   }
-  paymentClient.setSpendControls(x402SpendControls(cfg));
+  paymentClient.setSpendControls(
+    x402SpendControls({ maxPerCallUsdt: cfg.maxPerCallUsdt, accepted }),
+  );
 
   paymentClient.onBeforePaymentCreation(async (ctx) => {
     const requirement = ctx.selectedRequirements;
     const amount = BigInt(requirement.amount);
+    // Checked again here because createPaymentPayload can also be reached
+    // without the selector's filtering.
+    const refusal = refusalReason(requirement, { accepted, ownAddresses });
     const asset = findAcceptedAsset(requirement, accepted);
-    if (!asset) {
-      return { abort: true, reason: "Unsupported payment token or network" };
+    if (refusal || !asset) {
+      return { abort: true, reason: `Refused: ${refusal}` };
     }
     if (amount > maxPerCallAtomic) {
       return {
@@ -152,8 +159,12 @@ export async function runProxy(endpoint: string): Promise<void> {
   });
   paymentClient.onAfterPaymentCreation(async (ctx) => {
     const amount = BigInt(ctx.selectedRequirements.amount);
+    balances.spend(ctx.selectedRequirements.network, amount);
+    const label =
+      findAcceptedAsset(ctx.selectedRequirements, accepted)?.label ??
+      ctx.selectedRequirements.network;
     log(
-      `signed payment of ${formatUsd(amount)} on ${ctx.selectedRequirements.network}; session total ${formatUsd(sessionReservedAtomic)}, today ${formatUsd(ledger.spentToday())}`,
+      `signed payment of ${formatUsd(amount)} in ${label}; session total ${formatUsd(sessionReservedAtomic)}, today ${formatUsd(ledger.spentToday())}`,
     );
   });
 
@@ -178,7 +189,7 @@ export async function runProxy(endpoint: string): Promise<void> {
   });
 
   mcp.setRequestHandler(CallToolRequestSchema, async (request) => {
-    await refreshBalances();
+    await balances.refresh();
     try {
       const result = await upstream.callTool(request.params);
       // Payment requests can also arrive inside the tool result (official
@@ -334,17 +345,6 @@ export async function runProxy(endpoint: string): Promise<void> {
     reservations.delete(requirement);
     sessionReservedAtomic -= reservation.amount;
     ledger.release(reservation.amount, reservation.day);
-  }
-
-  async function refreshBalances(): Promise<void> {
-    const [base, plasma] = await Promise.all([
-      baseAccount.getTokenBalance(cfg.usdcAddress).catch(() => null),
-      plasmaAccount
-        ? plasmaAccount.getTokenBalance(cfg.usdt0Address).catch(() => null)
-        : Promise.resolve(null),
-    ]);
-    if (base !== null) balanceByNetwork.set(baseNetwork, base);
-    if (plasma !== null) balanceByNetwork.set(PLASMA_NETWORK, plasma);
   }
 }
 

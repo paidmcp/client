@@ -1,6 +1,6 @@
 {
   "name": "paidmcp-client",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "private": false,
   "type": "module",
   "description": "Local stdio proxy for paid MCP servers with x402 handling.",
@@ -22,7 +22,11 @@
     "payments",
     "usdc",
     "usdt",
-    "stablecoin"
+    "stablecoin",
+    "solana",
+    "polygon",
+    "arbitrum",
+    "optimism"
   ],
   "engines": {
     "node": ">=20"
@@ -63,9 +67,11 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@solana/kit": "^8.6.0",
     "@tetherto/wdk-wallet-evm": "^1.0.0-beta.12",
-    "@x402/evm": "^2.31.0",
-    "@x402/fetch": "^2.31.0",
+    "@x402/evm": "^2.33.0",
+    "@x402/fetch": "^2.33.0",
+    "@x402/svm": "^2.33.0",
     "bip39": "^3.1.0",
     "commander": "^14.0.3",
     "zod": "^4.4.3"
@@ -79,5 +85,8 @@
     "tsx": "^4.22.3",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.46.4"
+  },
+  "overrides": {
+    "ws": "^8.23.1"
   }
 }

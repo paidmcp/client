@@ -1,4 +1,3 @@
-import WalletManagerEvm from "@tetherto/wdk-wallet-evm";
 import { generateMnemonic, validateMnemonic } from "bip39";
 import {
   chmodSync,
@@ -10,7 +9,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { MODE_DEFAULTS } from "./policy.js";
+import { createSigners } from "./keys.js";
 
 // RPC URLs and token addresses are left out on purpose: they default per
 // networkMode, so switching to "live" needs no other edits.
@@ -89,14 +88,13 @@ async function saveConfig(
   chmodSync(configPath, 0o600);
   chmodSync(configDir, 0o700);
 
-  const account = await new WalletManagerEvm(seedPhrase, {
-    provider: MODE_DEFAULTS.test.baseRpcUrl,
-  }).getAccount();
+  const signers = await createSigners(seedPhrase, { solana: true });
   console.log("Wallet created.");
-  console.log("Address:", account.address);
+  console.log("EVM address:   ", signers.evm.address);
+  console.log("Solana address:", signers.svm?.address);
   console.log("Config:", configPath);
   console.log(
-    `Network mode: ${settings.networkMode}${settings.networkMode === "test" ? " (Base Sepolia)" : ""}`,
+    `Network mode: ${settings.networkMode}${settings.networkMode === "test" ? " (Base Sepolia, Solana devnet)" : ""}`,
   );
   console.log(
     "Security: this config file contains your seed phrase in plaintext. Do not commit or share it.",
@@ -105,7 +103,7 @@ async function saveConfig(
     "Backup: save the seed phrase securely. Losing it means losing access to funds.",
   );
   console.log(
-    "You can test with Base Sepolia USDC first, then switch to live settings later.",
+    "You can test with Base Sepolia or Solana devnet USDC first, then switch to live settings later.",
   );
 }
 
