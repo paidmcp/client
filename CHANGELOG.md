@@ -2,6 +2,26 @@
 
 All notable changes to `paidmcp-client`, newest first. Versions follow [Semantic Versioning](https://semver.org/). Each entry starts with a one-line summary; "Upgrade notes" lists anything you need to do when you update.
 
+## 0.6.0 (2026-12-06)
+
+Two new commands, `fund` and `spend`, and `doctor` now compares a server's prices with your caps.
+
+### Added
+
+- `fund` shows each wallet address with the token and chain it takes. In test mode it points to the faucet for free test USDC on Base Sepolia and Solana devnet.
+- `spend` shows what was spent today against the daily cap, and the total for each of the last 14 days, from the local ledger.
+- `doctor <endpoint>` reads the server's price list when it publishes one (servers built from paidmcp/template do, at `/mcp/tools`) and names the tools priced above your per-call cap and the tools that will wait for approval. It calls no tool and pays nothing.
+- `server.json` and the `mcpName` field in `package.json`, so the client can be listed in the official MCP registry as `io.github.paidmcp/client`.
+
+### Changed
+
+- `wallet` says so when every balance is zero and points to `fund`. `init` ends with the next step instead of a general note.
+- The npm description and keywords say what the client is for.
+
+### Upgrade notes
+
+- Nothing to do. No setting, cap or payment check changed.
+
 ## 0.5.0 (2026-12-03)
 
 Pay on Solana, Polygon, Arbitrum and Optimism, with the same caps and approvals as on Base.

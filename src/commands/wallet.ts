@@ -28,6 +28,11 @@ export async function showWallet(): Promise<void> {
       `${asset.label.padEnd(width)}  ${balance === null ? "(unavailable)" : formatUnits(balance)}`,
     );
   });
+  if (balances.every((balance) => balance === 0n)) {
+    console.log(
+      'The wallet is empty. Run "paidmcp fund" to see how to add funds.',
+    );
+  }
   console.log(
     "Only the tokens above are used, and each chain is paid from its own balance: send USDC (or USDT0 on Plasma) on one of these chains to the matching address.",
   );

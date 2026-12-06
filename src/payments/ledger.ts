@@ -51,6 +51,13 @@ export class SpendLedger {
     return BigInt(this.read().days[dayKey(now)] ?? "0");
   }
 
+  /** The recorded daily totals, newest day first. Changes nothing. */
+  history(): Array<{ day: string; amount: bigint }> {
+    return Object.entries(this.read().days)
+      .map(([day, amount]) => ({ day, amount: BigInt(amount) }))
+      .sort((a, b) => (a.day < b.day ? 1 : -1));
+  }
+
   private read(): LedgerFile {
     if (!existsSync(this.path)) return { version: 1, days: {} };
     try {
