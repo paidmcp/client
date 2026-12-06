@@ -709,6 +709,45 @@ describe("call: one paid tool call from the terminal", () => {
     );
   });
 
+  test("a server that refuses the client's MCP revision is explained", async () => {
+    // What a server on revision 2026-07-28 answers when its owner has
+    // switched off serving older clients.
+    const modernOnly = createServer(async (req, res) => {
+      const { id, params } = JSON.parse(await readBody(req));
+      res.statusCode = 400;
+      res.setHeader("content-type", "application/json");
+      res.end(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id,
+          error: {
+            code: -32022,
+            message: `Unsupported protocol version: ${params.protocolVersion}`,
+            data: {
+              supported: ["2026-07-28"],
+              requested: params.protocolVersion,
+            },
+          },
+        }),
+      );
+    });
+    await new Promise<void>((done) => modernOnly.listen(0, "127.0.0.1", done));
+    const url = `http://127.0.0.1:${(modernOnly.address() as AddressInfo).port}`;
+    try {
+      for (const args of [[url], [url, "meta_tool"]]) {
+        const result = await cli(args);
+        assert.equal(result.code, 1);
+        assert.match(
+          result.stderr,
+          /Could not connect to http:\/\/127\.0\.0\.1:\d+\/mcp: the server does not accept MCP revision \d{4}-\d{2}-\d{2}, the newest this client speaks \(it accepts only 2026-07-28\)/,
+        );
+        assert.doesNotMatch(result.stderr, /jsonrpc/);
+      }
+    } finally {
+      await new Promise((done) => modernOnly.close(done));
+    }
+  });
+
   test("a cap per server stops the second call, and the payee is recorded", async () => {
     const capped = mkdtempSync(join(tmpdir(), "paidmcp-e2e-capped-"));
     try {

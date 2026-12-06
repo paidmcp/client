@@ -17,6 +17,8 @@ A new command, `call`, makes one paid tool call from the terminal, and two optio
 
 ### Changed
 
+- A server that refuses the client's MCP revision is now named as that in `run`, `call`, `doctor` and directory mode, with the revisions it accepts, in place of a raw JSON error. A server on MCP revision 2026-07-28 still answers this client unless its owner has switched off serving older clients; all listed servers answer it today.
+- `doctor` asks a server for the same MCP revision the proxy does (2025-11-25, was 2025-06-18), so its endpoint check matches what a real connection gets.
 - The spend ledger also records today's total per server. An older version of the client still reads the file, but drops those per-server totals when it writes to it.
 
 ### Upgrade notes

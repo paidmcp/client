@@ -4,6 +4,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { normalizeEndpoint } from "../endpoint.js";
 import { formatUsd, toAtomic } from "../money.js";
 import { type SessionBudget, createPaymentClient } from "../payments/client.js";
+import { connectReason } from "../proxy/revision.js";
 import { type CallToolResult, connectUpstream } from "../proxy/upstream.js";
 import { log, openWallet } from "../proxy/wallet.js";
 import { version } from "../version.js";
@@ -129,7 +130,7 @@ async function reaching<T>(
     return await connecting;
   } catch (error) {
     throw new Error(
-      `Could not connect to ${baseUrl}/mcp: ${error instanceof Error ? error.message : String(error)}`,
+      `Could not connect to ${baseUrl}/mcp: ${connectReason(error)}`,
     );
   }
 }

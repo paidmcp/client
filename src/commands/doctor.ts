@@ -1,5 +1,6 @@
 import { loadConfig } from "../config.js";
 import { normalizeEndpoint } from "../endpoint.js";
+import { CLIENT_REVISION, revisionRefusal } from "../proxy/revision.js";
 import { version } from "../version.js";
 import { fetchToolPrices, priceReport } from "./prices.js";
 
@@ -47,7 +48,7 @@ export async function runDoctor(endpoint?: string): Promise<void> {
       id: 1,
       method: "initialize",
       params: {
-        protocolVersion: "2025-06-18",
+        protocolVersion: CLIENT_REVISION,
         capabilities: {},
         clientInfo: { name: "paidmcp-doctor", version },
       },
@@ -64,8 +65,11 @@ export async function runDoctor(endpoint?: string): Promise<void> {
   if (response.ok && serverName) {
     console.log(`- endpoint: ${baseUrl}/mcp OK (MCP server "${serverName}")`);
   } else {
+    const refusal = revisionRefusal(text);
     console.log(
-      `- endpoint: ${baseUrl}/mcp did not answer MCP initialize (HTTP ${response.status})`,
+      refusal
+        ? `- endpoint: ${baseUrl}/mcp cannot be used: ${refusal}`
+        : `- endpoint: ${baseUrl}/mcp did not answer MCP initialize (HTTP ${response.status})`,
     );
     return;
   }

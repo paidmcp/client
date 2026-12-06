@@ -16,6 +16,7 @@ import {
   rejectionMessage,
 } from "../payments/rejection.js";
 import { version } from "../version.js";
+import { connectReason } from "./revision.js";
 
 export type CallToolParams = Parameters<Client["callTool"]>[0];
 export type CallToolResult = Awaited<ReturnType<Client["callTool"]>>;
@@ -54,15 +55,19 @@ export async function connectUpstream(
     { name: `paidmcp-upstream:${host}`, version },
     { capabilities: {} },
   );
-  await client.connect(
-    new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`), {
-      fetch: payOnlyForToolCalls(paidFetch, fetch, (tool, reason) =>
-        log(
-          `server rejected the payment for ${tool}: ${reason ? describeReason(reason) : "no reason given"}`,
+  await client
+    .connect(
+      new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`), {
+        fetch: payOnlyForToolCalls(paidFetch, fetch, (tool, reason) =>
+          log(
+            `server rejected the payment for ${tool}: ${reason ? describeReason(reason) : "no reason given"}`,
+          ),
         ),
-      ),
-    }),
-  );
+      }),
+    )
+    .catch((error: unknown) => {
+      throw new Error(connectReason(error));
+    });
 
   async function callTool(params: CallToolParams): Promise<CallToolResult> {
     try {
