@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { Command } from "commander";
 import { printConnectSnippet } from "./commands/connect.js";
+import { runDirectory } from "./commands/directory.js";
 import { runDoctor } from "./commands/doctor.js";
 import { showFunding } from "./commands/fund.js";
 import { importWallet, init } from "./commands/init.js";
@@ -50,8 +51,10 @@ program
     await importWallet(phrase, Boolean(options.force), options.confirm);
   });
 program
-  .command("connect <endpoint>")
-  .description("Print MCP client config snippet")
+  .command("connect [endpoint]")
+  .description(
+    "Print the MCP client config for one server, or for the whole directory when no endpoint is given",
+  )
   .action((endpoint) => {
     printConnectSnippet(endpoint);
   });
@@ -60,6 +63,18 @@ program
   .description("Run stdio MCP proxy")
   .action(async (endpoint) => {
     await runProxy(endpoint);
+  });
+program
+  .command("directory")
+  .option(
+    "--url <url>",
+    "Read another directory.json with the same format (https only)",
+  )
+  .description(
+    "Run one stdio MCP server that finds and pays any server listed on paidmcp.dev",
+  )
+  .action(async (options) => {
+    await runDirectory({ url: options.url });
   });
 program
   .command("doctor [endpoint]")

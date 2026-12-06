@@ -20,6 +20,12 @@ export type SpendLimits = {
   confirmAboveUsdt: number;
 };
 
+/**
+ * The running total of one process. Payment clients that share a budget
+ * share the session cap, as the directory proxy's clients do.
+ */
+export type SessionBudget = { reservedAtomic: bigint };
+
 export type PaymentClientOptions = {
   accepted: readonly AcceptedAsset[];
   limits: SpendLimits;
@@ -31,6 +37,13 @@ export type PaymentClientOptions = {
   /** Who is paid, for the approval prompt. */
   payee: string;
   log: (message: string) => void;
+  /** The session total to count against; a new one when omitted. */
+  session?: SessionBudget;
+  /**
+   * An extra check on the amount about to be paid, run before anything is
+   * reserved. Returns why the payment is refused, or undefined to allow it.
+   */
+  quoteCheck?: (amountAtomic: bigint) => string | undefined;
 };
 
 /**
@@ -50,7 +63,7 @@ export function createPaymentClient(opts: PaymentClientOptions): x402Client {
   const ownAddresses = [signers.evm.address, signers.svm?.address].filter(
     (a): a is NonNullable<typeof a> => Boolean(a),
   );
-  let sessionReservedAtomic = 0n;
+  const session = opts.session ?? { reservedAtomic: 0n };
   const reservations = new WeakMap<
     PaymentRequirements,
     { amount: bigint; day: string }
@@ -95,8 +108,12 @@ export function createPaymentClient(opts: PaymentClientOptions): x402Client {
         reason: `${formatUsd(amount)} is above your per-call cap (maxPerCallUsdt)`,
       };
     }
+    const quoteRefusal = opts.quoteCheck?.(amount);
+    if (quoteRefusal) {
+      return { abort: true, reason: `Refused: ${quoteRefusal}` };
+    }
     // Reserve before anything awaits, so parallel calls cannot overshoot.
-    if (sessionReservedAtomic + amount > maxSessionAtomic) {
+    if (session.reservedAtomic + amount > maxSessionAtomic) {
       return {
         abort: true,
         reason: `Session cap reached (maxSessionUsdt=${limits.maxSessionUsdt}). Restart the MCP server to reset it.`,
@@ -109,7 +126,7 @@ export function createPaymentClient(opts: PaymentClientOptions): x402Client {
         reason: `Daily cap reached (maxDailyUsdt=${limits.maxDailyUsdt}, UTC day).`,
       };
     }
-    sessionReservedAtomic += amount;
+    session.reservedAtomic += amount;
     reservations.set(requirement, { amount, day });
 
     if (amount >= confirmAboveAtomic) {
@@ -134,7 +151,7 @@ export function createPaymentClient(opts: PaymentClientOptions): x402Client {
       findAcceptedAsset(ctx.selectedRequirements, accepted)?.label ??
       ctx.selectedRequirements.network;
     log(
-      `signed payment of ${formatUsd(amount)} in ${label}; session total ${formatUsd(sessionReservedAtomic)}, today ${formatUsd(ledger.spentToday())}`,
+      `signed payment of ${formatUsd(amount)} in ${label}; session total ${formatUsd(session.reservedAtomic)}, today ${formatUsd(ledger.spentToday())}`,
     );
   });
 
@@ -142,7 +159,7 @@ export function createPaymentClient(opts: PaymentClientOptions): x402Client {
     const reservation = reservations.get(requirement);
     if (!reservation) return;
     reservations.delete(requirement);
-    sessionReservedAtomic -= reservation.amount;
+    session.reservedAtomic -= reservation.amount;
     ledger.release(reservation.amount, reservation.day);
   }
 

@@ -11,6 +11,8 @@ import { BalanceCache } from "../src/chains/balances.js";
 import { BASE_NETWORK_MAINNET, SOLANA_MAINNET } from "../src/chains/chains.js";
 import { toAtomic } from "../src/money.js";
 import {
+  type PaymentClientOptions,
+  type SessionBudget,
   type SpendLimits,
   createPaymentClient,
   explainPaymentError,
@@ -44,6 +46,7 @@ function client(
   limits: Partial<SpendLimits> = {},
   approve = true,
   prompts: string[] = [],
+  extra: Pick<PaymentClientOptions, "session" | "quoteCheck"> = {},
 ) {
   const balances = new BalanceCache(live, { evm: EVM_WALLET });
   for (const a of live) balances.balances.set(a.network, 10n ** 12n);
@@ -77,6 +80,7 @@ function client(
     },
     payee: "paid.example",
     log: () => {},
+    ...extra,
   });
 }
 
@@ -138,6 +142,40 @@ describe("payment client caps", () => {
     );
     assert.equal(results.filter((r) => r.status === "fulfilled").length, 2);
     assert.equal(signatures, 2);
+  });
+});
+
+describe("payment clients of one directory proxy", () => {
+  test("clients that share a session budget share the session cap", async () => {
+    const session: SessionBudget = { reservedAtomic: 0n };
+    const limits = { maxSessionUsdt: 0.25 };
+    const first = client(limits, true, [], { session });
+    const second = client(limits, true, [], { session });
+    await pay(first, base(0.1));
+    await pay(second, base(0.1));
+    await assert.rejects(pay(first, base(0.1)), /Session cap reached/);
+    await assert.rejects(pay(second, base(0.1)), /Session cap reached/);
+    assert.equal(signatures, 2);
+    assert.equal(session.reservedAtomic, toAtomic(0.2));
+  });
+
+  test("a refused quote is not signed and reserves nothing", async () => {
+    const session: SessionBudget = { reservedAtomic: 0n };
+    const seen: bigint[] = [];
+    const c = client({}, true, [], {
+      session,
+      quoteCheck: (amount) => {
+        seen.push(amount);
+        return amount > toAtomic(0.01) ? "above the listed price" : undefined;
+      },
+    });
+    await assert.rejects(pay(c, base(0.02)), /Refused: above the listed price/);
+    assert.equal(signatures, 0);
+    assert.equal(session.reservedAtomic, 0n);
+    assert.equal(ledger.spentToday(), 0n);
+    await pay(c, base(0.01));
+    assert.equal(signatures, 1);
+    assert.deepEqual(seen, [toAtomic(0.02), toAtomic(0.01)]);
   });
 });
 

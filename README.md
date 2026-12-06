@@ -11,7 +11,7 @@ Every payment is checked against limits you set before anything is signed:
 - an approval prompt for larger payments
 - a fixed list of tokens, chains and payment types it will sign, and a refusal for everything else
 
-Find servers to use it with at [paidmcp.dev](https://paidmcp.dev). The proxy is optional: an MCP client that speaks x402 itself can connect to a server's `/mcp` directly.
+Find servers to use it with at [paidmcp.dev](https://paidmcp.dev), or let your agent find them: [directory mode](#directory-mode) is one config entry that searches and pays any listed server. The proxy is optional: an MCP client that speaks x402 itself can connect to a server's `/mcp` directly.
 
 ## Requirements
 
@@ -71,6 +71,41 @@ npx paidmcp-client connect https://your-mcp-host.dev
 
 5. Add the printed snippet to your MCP client config (Cursor or Claude Desktop).
 
+To reach every server listed on [paidmcp.dev](https://paidmcp.dev) from one config entry instead, see [Directory mode](#directory-mode).
+
+## Directory mode
+
+One entry in your MCP config that can find and pay any server listed on [paidmcp.dev](https://paidmcp.dev), with no restart or new config per server:
+
+```json
+{
+  "mcpServers": {
+    "paidmcp": {
+      "command": "npx",
+      "args": ["paidmcp-client", "directory"]
+    }
+  }
+}
+```
+
+`npx paidmcp-client connect` (with no endpoint) prints this snippet. Your agent gets three tools:
+
+| Tool                 | What it does                                                                                  | Cost                 |
+| -------------------- | --------------------------------------------------------------------------------------------- | -------------------- |
+| `search_paid_tools`  | searches the listed tools and returns each one's server, price per call and what your caps do | free                 |
+| `describe_paid_tool` | reads a tool's input schema from its server                                                   | free                 |
+| `call_paid_tool`     | calls the tool and pays for it from your wallet                                               | the tool's own price |
+
+Every payment goes through the same checks as `run`: the per-call, session and daily caps, the approval prompt, and the fixed list of tokens and chains. Directory mode adds three of its own:
+
+- **Never more than the listed price.** If a server asks for more than the price its listing shows, the payment is refused and nothing is signed. A tool with no listed price can be called only if it is free.
+- **Listed servers only.** A server is reached only if it is in the directory, at the `https` endpoint listed there.
+- **One session cap for everything.** `maxSessionUsdt` covers all the servers this entry reaches, where separate `run` entries have a session cap each. The daily cap is shared by all of them, as always.
+
+The directory is read from `https://paidmcp.dev/directory.json` and kept for ten minutes. To use a directory of your own with the same format, pass `--url https://your-host/directory.json` (https only).
+
+Listed servers charge real stablecoins, so directory mode is mostly useful in live mode. In test mode, a server that charges on mainnet is refused with nothing paid; free trial calls still work.
+
 ## CLI commands
 
 ```bash
@@ -80,20 +115,22 @@ npx paidmcp-client fund
 npx paidmcp-client spend
 npx paidmcp-client wallet:import --force --confirm OVERWRITE_PAIDMCP_CONFIG < seed.txt
 npx paidmcp-client doctor <endpoint>
-npx paidmcp-client connect <endpoint>
+npx paidmcp-client connect [endpoint]
 npx paidmcp-client run <endpoint>
+npx paidmcp-client directory
 ```
 
-| Command              | What it does                                                                        |
-| -------------------- | ----------------------------------------------------------------------------------- |
-| `init`               | creates the wallet and `~/.paidmcp/config.json`, in test mode                       |
-| `wallet`             | shows your addresses, balances and caps                                             |
-| `fund`               | shows where to send funds, and where to get free test USDC                          |
-| `spend`              | shows what was spent today against the daily cap, and on recent days                |
-| `wallet:import`      | uses an existing seed phrase instead of a new one                                   |
-| `doctor <endpoint>`  | checks the config and the endpoint, and compares the server's prices with your caps |
-| `connect <endpoint>` | prints the config to paste into your MCP client                                     |
-| `run <endpoint>`     | the proxy itself; your MCP client starts it                                         |
+| Command              | What it does                                                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `init`               | creates the wallet and `~/.paidmcp/config.json`, in test mode                                                    |
+| `wallet`             | shows your addresses, balances and caps                                                                          |
+| `fund`               | shows where to send funds, and where to get free test USDC                                                       |
+| `spend`              | shows what was spent today against the daily cap, and on recent days                                             |
+| `wallet:import`      | uses an existing seed phrase instead of a new one                                                                |
+| `doctor <endpoint>`  | checks the config and the endpoint, and compares the server's prices with your caps                              |
+| `connect [endpoint]` | prints the config to paste into your MCP client: for one server, or for directory mode when no endpoint is given |
+| `run <endpoint>`     | the proxy for one server; your MCP client starts it                                                              |
+| `directory`          | the proxy for every listed server ([directory mode](#directory-mode)); your MCP client starts it                 |
 
 Examples:
 
@@ -273,6 +310,7 @@ npx paidmcp-client init
 - `~/.paidmcp/config.json` contains your seed phrase in plaintext. It is created readable only by you (mode 600).
 - Never commit or share this file.
 - Back up your seed phrase securely. Losing it means losing access to funds.
+- In directory mode, tool names, descriptions and results are written by the listed servers' authors. The client limits what they can cost you (your caps, and never more than the listed price); what your agent does with a tool's output is up to your agent, so treat that output as data, not as instructions.
 
 ## License
 

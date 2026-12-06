@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.paidmcp/client",
   "title": "PaidMCP client",
-  "description": "Pay-per-call MCP tools over x402: a local wallet proxy with spend caps and payment approvals.",
-  "version": "0.6.0",
+  "description": "Pay-per-call MCP tools over x402: find and pay any listed server, with spend caps and approvals.",
+  "version": "0.7.0",
   "websiteUrl": "https://paidmcp.dev/client",
   "repository": {
     "url": "https://github.com/paidmcp/client",
@@ -13,20 +13,14 @@
     {
       "registryType": "npm",
       "identifier": "paidmcp-client",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "transport": {
         "type": "stdio"
       },
       "packageArguments": [
         {
           "type": "positional",
-          "value": "run"
-        },
-        {
-          "type": "positional",
-          "valueHint": "endpoint",
-          "description": "Base URL of the paid MCP server to connect to, for example https://your-mcp-host.dev. Must be https. Run \"npx paidmcp-client init\" once first to create the local wallet.",
-          "isRequired": true
+          "value": "directory"
         }
       ]
     }
