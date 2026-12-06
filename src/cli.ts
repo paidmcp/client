@@ -2,8 +2,10 @@
 import { Command } from "commander";
 import { printConnectSnippet } from "./commands/connect.js";
 import { runDoctor } from "./commands/doctor.js";
+import { showFunding } from "./commands/fund.js";
 import { importWallet, init } from "./commands/init.js";
 import { runProxy } from "./commands/run.js";
+import { showSpend } from "./commands/spend.js";
 import { version } from "./version.js";
 import { showWallet } from "./commands/wallet.js";
 
@@ -23,6 +25,14 @@ program
   .command("wallet")
   .description("Show wallet information")
   .action(async () => showWallet());
+program
+  .command("fund")
+  .description("Show where to send funds and where to get free test USDC")
+  .action(async () => showFunding());
+program
+  .command("spend")
+  .description("Show what was spent today and on recent days")
+  .action(() => showSpend());
 program
   .command("wallet:import [seedPhrase]")
   .option("--force", "Overwrite existing config (requires --confirm)")
@@ -53,7 +63,9 @@ program
   });
 program
   .command("doctor [endpoint]")
-  .description("Run local health checks")
+  .description(
+    "Check the config and an endpoint, and compare its prices with your caps",
+  )
   .action(async (endpoint) => runDoctor(endpoint));
 
 await program.parseAsync();

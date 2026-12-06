@@ -3,9 +3,15 @@
 [![npm version](https://img.shields.io/npm/v/paidmcp-client)](https://www.npmjs.com/package/paidmcp-client)
 [![license](https://img.shields.io/npm/l/paidmcp-client)](LICENSE)
 
-`paidmcp-client` is an optional managed-wallet MCP proxy for x402-enabled MCP servers.
+`paidmcp-client` lets Claude Desktop, Cursor and Claude Code pay for MCP tools per call. It is a local wallet and MCP proxy for paid ([x402](https://www.x402.org)) MCP servers: your agent calls a tool, the proxy pays the quoted price in stablecoins, and the result comes back. No signup and no API keys.
 
-Use it when you want spend caps, payment approvals, and guided onboarding. You can also connect natively to `/mcp` without this proxy.
+Every payment is checked against limits you set before anything is signed:
+
+- a cap per call, per session and per day
+- an approval prompt for larger payments
+- a fixed list of tokens, chains and payment types it will sign, and a refusal for everything else
+
+Find servers to use it with at [paidmcp.dev](https://paidmcp.dev). The proxy is optional: an MCP client that speaks x402 itself can connect to a server's `/mcp` directly.
 
 ## Requirements
 
@@ -49,7 +55,13 @@ This creates `~/.paidmcp/config.json` with:
 npx paidmcp-client wallet
 ```
 
-3. Fund the wallet (testnet first, then live if needed).
+3. Fund the wallet. In test mode the tokens are free:
+
+```bash
+npx paidmcp-client fund
+```
+
+This prints each address with the token and chain it takes, and the faucet that gives test USDC for Base Sepolia and Solana devnet.
 
 4. Connect to your paid MCP endpoint:
 
@@ -64,11 +76,24 @@ npx paidmcp-client connect https://your-mcp-host.dev
 ```bash
 npx paidmcp-client init
 npx paidmcp-client wallet
+npx paidmcp-client fund
+npx paidmcp-client spend
 npx paidmcp-client wallet:import --force --confirm OVERWRITE_PAIDMCP_CONFIG < seed.txt
 npx paidmcp-client doctor <endpoint>
 npx paidmcp-client connect <endpoint>
 npx paidmcp-client run <endpoint>
 ```
+
+| Command              | What it does                                                                        |
+| -------------------- | ----------------------------------------------------------------------------------- |
+| `init`               | creates the wallet and `~/.paidmcp/config.json`, in test mode                       |
+| `wallet`             | shows your addresses, balances and caps                                             |
+| `fund`               | shows where to send funds, and where to get free test USDC                          |
+| `spend`              | shows what was spent today against the daily cap, and on recent days                |
+| `wallet:import`      | uses an existing seed phrase instead of a new one                                   |
+| `doctor <endpoint>`  | checks the config and the endpoint, and compares the server's prices with your caps |
+| `connect <endpoint>` | prints the config to paste into your MCP client                                     |
+| `run <endpoint>`     | the proxy itself; your MCP client starts it                                         |
 
 Examples:
 
@@ -89,6 +114,22 @@ Set in `~/.paidmcp/config.json` (amounts in US dollars):
 | `maxSessionUsdt`   | `5`     | Total per running proxy (resets when the MCP client restarts it)                              |
 | `maxDailyUsdt`     | `10`    | Total per UTC day across all proxies on this machine (kept in `~/.paidmcp/spend-ledger.json`) |
 | `confirmAboveUsdt` | `0.05`  | Payments at or above this need your approval                                                  |
+
+See what has been spent:
+
+```bash
+npx paidmcp-client spend
+```
+
+It prints today's total against the daily cap and the total for each of the last 14 days. Nothing is sent anywhere; the totals come from the local ledger.
+
+Check a server's prices against your caps before you connect:
+
+```bash
+npx paidmcp-client doctor https://your-mcp-host.dev
+```
+
+For servers that publish a price list (every server built from [paidmcp/template](https://github.com/paidmcp/template) does), `doctor` names the tools that cost more than your per-call cap and the tools that will wait for your approval. It calls no tool and pays nothing.
 
 How payments are checked:
 
@@ -134,6 +175,12 @@ Paid MCP servers ask for payment in different ways. The proxy handles all three 
 
 The proxy pays at most once per tool call. If a server asks again after being paid, the call fails with an explanation instead of paying again.
 
+## paidmcp-client or @x402/mcp?
+
+[`@x402/mcp`](https://www.npmjs.com/package/@x402/mcp) is the official library for adding x402 payments to MCP client or server code that you write yourself.
+
+`paidmcp-client` is a program you run, for MCP clients you did not write: Claude Desktop, Cursor, Claude Code and anything else that starts a local MCP server. It uses the official x402 libraries to sign payments, and adds what a person handing a wallet to an agent needs: session and daily caps that hold across restarts and parallel calls, approval prompts, and the checks listed under [Spend controls](#spend-controls).
+
 ## Configure Cursor or Claude Desktop
 
 Generate a config snippet for a paid MCP endpoint:
@@ -171,6 +218,8 @@ Run commands from source:
 ```bash
 npm run init
 npm run wallet
+npm run fund
+npm run spend
 npm run wallet:import -- --force --confirm OVERWRITE_PAIDMCP_CONFIG < seed.txt
 npm run doctor -- http://localhost:4021
 npm run connect -- http://localhost:4021
@@ -208,11 +257,14 @@ npx paidmcp-client init
 - verify your wallet holds the server's token on a chain the server accepts (USDC on Base, Polygon, Arbitrum, Optimism or Solana, or USDT0 on Plasma)
 - verify endpoint URL and network availability
 - run `npx paidmcp-client wallet` to confirm balances are readable
+- run `npx paidmcp-client fund` to see which address takes which token
 - run `npx paidmcp-client doctor <endpoint>` for a quick endpoint check
 
 ### Spend limits or confirmation stopped a call
 
 - the tool result says which limit stopped it
+- `npx paidmcp-client spend` shows how much of the daily cap is used
+- `npx paidmcp-client doctor <endpoint>` lists the tools priced above your caps, when the server publishes its prices
 - adjust `maxPerCallUsdt`, `maxSessionUsdt`, `maxDailyUsdt` or `confirmAboveUsdt` in `~/.paidmcp/config.json`
 - restart the MCP client after changing config
 

@@ -103,7 +103,9 @@ async function saveConfig(
     "Backup: save the seed phrase securely. Losing it means losing access to funds.",
   );
   console.log(
-    "You can test with Base Sepolia or Solana devnet USDC first, then switch to live settings later.",
+    settings.networkMode === "test"
+      ? 'Next: run "paidmcp fund" to get free test USDC, then "paidmcp connect <endpoint>". Switch to live settings later.'
+      : 'Next: run "paidmcp fund" to see where to send funds, then "paidmcp connect <endpoint>".',
   );
 }
 

@@ -1,6 +1,7 @@
 import { loadConfig } from "../config.js";
 import { normalizeEndpoint } from "../endpoint.js";
 import { version } from "../version.js";
+import { fetchToolPrices, priceReport } from "./prices.js";
 
 export async function runDoctor(endpoint?: string): Promise<void> {
   const cfg = loadConfig();
@@ -56,5 +57,15 @@ export async function runDoctor(endpoint?: string): Promise<void> {
     console.log(
       `- endpoint: ${baseUrl}/mcp did not answer MCP initialize (HTTP ${response.status})`,
     );
+    return;
   }
+
+  const prices = await fetchToolPrices(baseUrl);
+  if (!prices) {
+    console.log(
+      "- prices: this server publishes no price list; each price is shown when a tool is called, before anything is paid",
+    );
+    return;
+  }
+  for (const line of priceReport(prices, cfg)) console.log(`- ${line}`);
 }
