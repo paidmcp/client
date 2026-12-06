@@ -1,7 +1,7 @@
 {
   "name": "paidmcp-client",
   "mcpName": "io.github.paidmcp/client",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": false,
   "type": "module",
   "description": "Pay-per-call MCP tools from Claude Desktop, Cursor and Claude Code: a local x402 wallet proxy with spend caps and payment approvals.",
@@ -72,7 +72,8 @@
     "spend": "node dist/cli.js spend",
     "doctor": "node dist/cli.js doctor",
     "connect": "node dist/cli.js connect",
-    "run": "node dist/cli.js run"
+    "run": "node dist/cli.js run",
+    "directory": "node dist/cli.js directory"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

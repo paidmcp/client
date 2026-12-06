@@ -2,6 +2,26 @@
 
 All notable changes to `paidmcp-client`, newest first. Versions follow [Semantic Versioning](https://semver.org/). Each entry starts with a one-line summary; "Upgrade notes" lists anything you need to do when you update.
 
+## 0.7.0 (2026-12-06)
+
+Directory mode: one MCP config entry that finds and pays any server listed on paidmcp.dev.
+
+### Added
+
+- `directory` runs one proxy for the whole directory. Your agent gets three tools: `search_paid_tools` (free) finds listed tools with their price per call and what your caps do with it, `describe_paid_tool` (free) reads a tool's input schema from its server, and `call_paid_tool` calls the tool and pays for it.
+- In directory mode a payment is refused when the server asks for more than the tool's listed price. A tool with no listed price can be called only if it is free.
+- `connect` with no endpoint prints the config for directory mode.
+- `directory --url <url>` reads another directory with the same format (https only).
+
+### Changed
+
+- In directory mode the session cap covers every server reached through that one entry. `run` is unchanged: one session cap per server.
+- `server.json` now starts directory mode, so an install from the MCP registry needs no endpoint.
+
+### Upgrade notes
+
+- Nothing to do. Existing `run` entries, settings, caps and payment checks work as before.
+
 ## 0.6.0 (2026-12-06)
 
 Two new commands, `fund` and `spend`, and `doctor` now compares a server's prices with your caps.

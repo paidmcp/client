@@ -191,6 +191,49 @@ function paidMcpServer(): Server {
   return server;
 }
 
+/**
+ * A directory that lists the fake server. Every paid tool asks for $0.001;
+ * two are listed below that, and solana_tool is not listed at all.
+ */
+function directory() {
+  const tool = (name: string, priceUsdt: number) => ({
+    name,
+    description: `${name} returns the answer`,
+    priceUsdt,
+  });
+  const listing = {
+    name: "Fake Paid",
+    tagline: "A fake paid server",
+    description: "Mimics each payment style.",
+    author: "tests",
+    listingType: "live",
+    chains: ["base"],
+    tags: ["testing"],
+    addedAt: "2026-12-01",
+  };
+  return {
+    mcps: [
+      {
+        ...listing,
+        id: "fake-paid",
+        endpoint: baseUrl,
+        tools: [
+          tool("meta_tool", 0.001),
+          tool("pointer_tool", 0.0005),
+          tool("http_rejects", 0.0005),
+        ],
+      },
+      // Plain http on a public host: never connected to, so never listed.
+      {
+        ...listing,
+        id: "insecure",
+        endpoint: "http://insecure.example",
+        tools: [tool("meta_tool", 0.001)],
+      },
+    ],
+  };
+}
+
 let mcpHttp: HttpServer;
 let rpcHttp: HttpServer;
 let home: string;
@@ -244,6 +287,11 @@ before(async () => {
         Buffer.from(JSON.stringify(required)).toString("base64"),
       );
       res.end(JSON.stringify({ x402Version: 2, accepts: required.accepts }));
+      return;
+    }
+    if (req.url === "/directory.json") {
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify(directory()));
       return;
     }
     if (req.url === "/mcp" && req.method === "GET") {
@@ -451,5 +499,135 @@ describe("paying in-band x402 requests through the proxy", () => {
     assert.ok(eventStream.requests > 0, "the event stream was not requested");
     // ...and the proxy did not pay for it.
     assert.equal(eventStream.paid, 0);
+  });
+});
+
+describe("directory mode: one proxy for every listed server", () => {
+  let client: Client;
+
+  before(async () => {
+    client = new Client({ name: "e2e", version: "0" }, { capabilities: {} });
+    await client.connect(
+      new StdioClientTransport({
+        command: process.execPath,
+        args: [
+          "--import",
+          "tsx",
+          resolve(import.meta.dirname, "../src/cli.ts"),
+          "directory",
+          "--url",
+          `${baseUrl}/directory.json`,
+        ],
+        env: { PATH: process.env.PATH ?? "", HOME: home },
+        stderr: "ignore",
+      }),
+    );
+  });
+  after(() => client.close());
+
+  type Result = Awaited<ReturnType<Client["callTool"]>>;
+  const textOf = (result: Result) =>
+    (result.content as Array<{ text?: string }>)
+      .map((c) => c.text ?? "")
+      .join("");
+  const callListed = (tool: string, server = "fake-paid") =>
+    client.callTool({
+      name: "call_paid_tool",
+      arguments: { server, tool, arguments: {} },
+    });
+
+  test("offers search, describe and call", async () => {
+    const { tools } = await client.listTools();
+    assert.deepEqual(
+      tools.map((tool) => tool.name),
+      ["search_paid_tools", "describe_paid_tool", "call_paid_tool"],
+    );
+  });
+
+  test("search finds a listed tool with its price and what the caps do", async () => {
+    const result = await client.callTool({
+      name: "search_paid_tools",
+      arguments: { query: "meta" },
+    });
+    assert.equal(result.isError, undefined, textOf(result));
+    const data = result.structuredContent as {
+      results: Array<Record<string, unknown>>;
+      servers: number;
+      note?: string;
+    };
+    // The plain-http listing was dropped.
+    assert.equal(data.servers, 1);
+    assert.deepEqual(data.results[0], {
+      server: "fake-paid",
+      serverName: "Fake Paid",
+      tool: "meta_tool",
+      description: "meta_tool returns the answer",
+      priceUsd: 0.001,
+      payWith: ["base"],
+      freeTrial: false,
+      withYourCaps: "paid without a prompt",
+    });
+    assert.match(data.note ?? "", /test mode/);
+  });
+
+  test("describe returns the live input schema and the listed price", async () => {
+    const result = await client.callTool({
+      name: "describe_paid_tool",
+      arguments: { server: "fake-paid", tool: "meta_tool" },
+    });
+    assert.equal(result.isError, undefined, textOf(result));
+    const data = result.structuredContent as Record<string, unknown>;
+    assert.deepEqual(data.inputSchema, { type: "object", properties: {} });
+    assert.equal(data.priceUsd, 0.001);
+  });
+
+  test("a call at the listed price is paid and returns the result", async () => {
+    const before = received.meta;
+    const result = await callListed("meta_tool");
+    assert.equal(result.isError, undefined, textOf(result));
+    assert.match(textOf(result), /"answer":42/);
+    assert.equal(received.meta, before + 1);
+  });
+
+  test("a quote above the listed price is refused, nothing paid", async () => {
+    const before = { ...received };
+    const result = await callListed("pointer_tool");
+    assert.equal(result.isError, true);
+    assert.match(
+      textOf(result),
+      /the server asks \$0\.001 for "pointer_tool", more than its listed price of \$0\.0005/,
+    );
+    assert.deepEqual(received, before);
+  });
+
+  test("the listed price also binds an HTTP 402 quote", async () => {
+    const before = { ...received };
+    const result = await callListed("http_rejects");
+    assert.equal(result.isError, true);
+    assert.match(textOf(result), /more than its listed price of \$0\.0005/);
+    assert.deepEqual(received, before);
+  });
+
+  test("a tool with no listed price is never paid for", async () => {
+    const before = { ...received };
+    const result = await callListed("solana_tool");
+    assert.equal(result.isError, true);
+    assert.match(textOf(result), /has no listed price in the directory/);
+    assert.deepEqual(received, before);
+  });
+
+  test("a server that is not listed cannot be called", async () => {
+    const result = await callListed("meta_tool", "insecure");
+    assert.equal(result.isError, true);
+    assert.match(textOf(result), /No server with the id "insecure" is listed/);
+  });
+
+  test("bad arguments are explained, not thrown", async () => {
+    const result = await client.callTool({
+      name: "call_paid_tool",
+      arguments: { server: "fake-paid" },
+    });
+    assert.equal(result.isError, true);
+    assert.match(textOf(result), /Invalid arguments: tool/);
   });
 });
