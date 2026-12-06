@@ -2,8 +2,15 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PassThrough } from "node:stream";
 import { after, describe, test } from "node:test";
 import { acceptedAssets } from "../src/chains/chains.js";
+import {
+  confirmAtTerminal,
+  parseToolArguments,
+  resultText,
+  toolLines,
+} from "../src/commands/call.js";
 import {
   TESTNET_FAUCET_URL,
   fundingInstructions,
@@ -149,6 +156,104 @@ describe("doctor price check", () => {
     const lines = priceReport(many, caps);
     assert.equal(lines[0], "prices: 8 paid tools, $1 per call");
     assert.match(lines[1], /and 3 more/);
+  });
+});
+
+describe("call", () => {
+  test("arguments are one JSON object, or nothing", () => {
+    assert.deepEqual(parseToolArguments(), {});
+    assert.deepEqual(parseToolArguments(" "), {});
+    assert.deepEqual(parseToolArguments('{"symbol":"BTC","limit":2}'), {
+      symbol: "BTC",
+      limit: 2,
+    });
+    assert.throws(() => parseToolArguments("symbol=BTC"), /not valid JSON/);
+    assert.throws(() => parseToolArguments('["BTC"]'), /one JSON object/);
+    assert.throws(() => parseToolArguments("null"), /one JSON object/);
+  });
+
+  test("a tool list shows prices, arguments and which are optional", () => {
+    const lines = toolLines(
+      [
+        {
+          name: "get_price",
+          description: "Current price of a token.",
+          inputSchema: {
+            type: "object",
+            properties: {
+              symbol: { type: "string" },
+              currency: { type: "string" },
+            },
+            required: ["symbol"],
+          },
+        },
+        { name: "health", inputSchema: { type: "object" } },
+        { name: "unlisted", inputSchema: { type: "object", properties: {} } },
+      ],
+      [
+        { name: "get_price", priceUsdt: 0.001 },
+        { name: "health", priceUsdt: 0 },
+      ],
+    );
+    assert.deepEqual(lines, [
+      "get_price  $0.001 per call",
+      "  arguments: symbol (string), currency? (string)",
+      "  Current price of a token.",
+      "health  free",
+      "  arguments: no arguments",
+      "unlisted",
+      "  arguments: no arguments",
+    ]);
+    assert.deepEqual(toolLines([], undefined), ["The server lists no tools."]);
+  });
+
+  test("a result prints its text, and says what it left out", () => {
+    assert.equal(
+      resultText({
+        content: [
+          { type: "text", text: "one" },
+          { type: "image", data: "AAAA", mimeType: "image/png" },
+        ],
+      }),
+      "one\n[image content, not shown]",
+    );
+    assert.equal(
+      resultText({ content: [], structuredContent: { answer: 42 } }),
+      '{\n  "answer": 42\n}',
+    );
+  });
+
+  const terminal = (isTTY: boolean) => {
+    const input = Object.assign(new PassThrough(), { isTTY });
+    const output = Object.assign(new PassThrough(), { isTTY });
+    let shown = "";
+    output.on("data", (chunk) => (shown += String(chunk)));
+    return { input, output, shown: () => shown };
+  };
+
+  test("approval is asked on the terminal, and only yes approves", async () => {
+    for (const [answer, approved] of [
+      ["y", true],
+      ["YES", true],
+      ["", false],
+      ["n", false],
+      ["yeah", false],
+    ] as const) {
+      const io = terminal(true);
+      const decision = confirmAtTerminal("Pay $0.10 to example.com?", 0.05, io);
+      io.input.write(`${answer}\n`);
+      assert.equal((await decision).approved, approved, `answer "${answer}"`);
+      assert.match(io.shown(), /Pay \$0\.10 to example\.com\? \[y\/N\] /);
+    }
+  });
+
+  test("with no terminal, a payment that needs approval is refused", async () => {
+    const io = terminal(false);
+    const decision = await confirmAtTerminal("Pay?", 0.05, io);
+    assert.equal(decision.approved, false);
+    assert.match(decision.reason, /no terminal to ask on/);
+    assert.match(decision.reason, /confirmAboveUsdt=0\.05/);
+    assert.equal(io.shown(), "");
   });
 });
 

@@ -3,7 +3,14 @@
 // A fake RPC (helpers/fake-chain.ts) reports balances on Base Sepolia and
 // Solana devnet; nothing touches a chain.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFile } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import {
   createServer,
   type IncomingMessage,
@@ -629,5 +636,98 @@ describe("directory mode: one proxy for every listed server", () => {
     });
     assert.equal(result.isError, true);
     assert.match(textOf(result), /Invalid arguments: tool/);
+  });
+});
+
+describe("call: one paid tool call from the terminal", () => {
+  /** Runs the real CLI with no terminal attached, as a script would. */
+  const cli = (args: string[], homeDir = home) =>
+    new Promise<{ code: number; stdout: string; stderr: string }>((done) => {
+      const child = execFile(
+        process.execPath,
+        [
+          "--import",
+          "tsx",
+          resolve(import.meta.dirname, "../src/cli.ts"),
+          "call",
+          ...args,
+        ],
+        { env: { PATH: process.env.PATH ?? "", HOME: homeDir } },
+        (error, stdout, stderr) =>
+          done({
+            code: typeof error?.code === "number" ? error.code : 0,
+            stdout,
+            stderr,
+          }),
+      );
+      child.stdin?.end();
+    });
+
+  test("with no tool, lists the server's tools and pays nothing", async () => {
+    const before = { ...received };
+    const result = await cli([baseUrl]);
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /^meta_tool\n {2}arguments: no arguments/);
+    assert.match(result.stdout, /\nsolana_tool\n/);
+    assert.match(result.stderr, /Call one with: npx paidmcp-client call/);
+    assert.deepEqual(received, before);
+  });
+
+  test("pays once and prints only the result on stdout", async () => {
+    const before = received.meta;
+    const result = await cli([baseUrl, "meta_tool", "{}"]);
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(result.stdout, '{"answer":42}\n');
+    assert.match(result.stderr, /signed payment of \$0\.001/);
+    assert.equal(received.meta, before + 1);
+  });
+
+  test("a refused payment exits 1 with the reason and no result", async () => {
+    const before = { ...received };
+    const result = await cli([baseUrl, "offsite_pointer"]);
+    assert.equal(result.code, 1);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /Refused to pay/);
+    assert.match(result.stderr, /nothing was paid for this call/);
+    assert.deepEqual(received, before);
+  });
+
+  test("arguments that are not a JSON object stop before anything is called", async () => {
+    const before = { ...received };
+    const result = await cli([baseUrl, "meta_tool", "symbol=BTC"]);
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /not valid JSON/);
+    assert.deepEqual(received, before);
+  });
+
+  test("a server that cannot be reached is named in the error", async () => {
+    const result = await cli(["http://127.0.0.1:9"]);
+    assert.equal(result.code, 1);
+    assert.match(
+      result.stderr,
+      /^Could not connect to http:\/\/127\.0\.0\.1:9\/mcp: /,
+    );
+  });
+
+  test("a payment that needs approval is refused when there is no terminal", async () => {
+    const cautious = mkdtempSync(join(tmpdir(), "paidmcp-e2e-call-"));
+    try {
+      mkdirSync(join(cautious, ".paidmcp"));
+      const config = JSON.parse(
+        readFileSync(join(home, ".paidmcp", "config.json"), "utf8"),
+      );
+      writeFileSync(
+        join(cautious, ".paidmcp", "config.json"),
+        JSON.stringify({ ...config, confirmAboveUsdt: 0.0005 }),
+      );
+      const before = { ...received };
+      const result = await cli([baseUrl, "meta_tool"], cautious);
+      assert.equal(result.code, 1);
+      assert.equal(result.stdout, "");
+      assert.match(result.stderr, /there is no terminal to ask on/);
+      assert.deepEqual(received, before);
+    } finally {
+      rmSync(cautious, { recursive: true, force: true });
+    }
   });
 });

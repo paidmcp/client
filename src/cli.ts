@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { Command } from "commander";
+import { runCall } from "./commands/call.js";
 import { printConnectSnippet } from "./commands/connect.js";
 import { runDirectory } from "./commands/directory.js";
 import { runDoctor } from "./commands/doctor.js";
@@ -75,6 +76,22 @@ program
   )
   .action(async (options) => {
     await runDirectory({ url: options.url });
+  });
+program
+  .command("call <endpoint> [tool] [arguments]")
+  .description(
+    "List a server's tools, or call one from the terminal and pay for it inside your caps",
+  )
+  .action(async (endpoint, tool, toolArguments) => {
+    const code = await runCall(endpoint, tool, toolArguments).catch(
+      (error: unknown) => {
+        console.error(error instanceof Error ? error.message : String(error));
+        return 1;
+      },
+    );
+    // Exit explicitly, once stdout is flushed: the server's event stream
+    // can keep the process open.
+    process.stdout.write("", () => process.exit(code));
   });
 program
   .command("doctor [endpoint]")

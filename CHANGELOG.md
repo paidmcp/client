@@ -2,6 +2,20 @@
 
 All notable changes to `paidmcp-client`, newest first. Versions follow [Semantic Versioning](https://semver.org/). Each entry starts with a one-line summary; "Upgrade notes" lists anything you need to do when you update.
 
+## 0.8.0 (2026-12-06)
+
+A new command, `call`, makes one paid tool call from the terminal, with no MCP client to set up.
+
+### Added
+
+- `call <endpoint>` lists a server's tools with their arguments, and their prices when the server publishes a price list. It is free and needs no wallet.
+- `call <endpoint> <tool> '<json arguments>'` makes that one call and pays for it from your wallet, with the same caps, daily total and payment checks as the proxy. The result is printed on stdout and everything else on stderr. The exit code is 1 when the call fails or a payment is refused.
+- A payment at or above `confirmAboveUsdt` asks `[y/N]` on the terminal. With no terminal to ask on, such as in a script, it is refused. It is never approved silently.
+
+### Upgrade notes
+
+- Nothing to do. `run`, `directory`, settings, caps and payment checks are unchanged.
+
 ## 0.7.0 (2026-12-06)
 
 Directory mode: one MCP config entry that finds and pays any server listed on paidmcp.dev.
