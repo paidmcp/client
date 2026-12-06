@@ -112,6 +112,40 @@ describe("spend", () => {
   });
 });
 
+describe("spend by server", () => {
+  const now = new Date("2026-12-06T10:00:00Z");
+  const history = [{ day: "2026-12-06", amount: 300_000n }];
+  const servers = [
+    { server: "a.example", amount: 200_000n },
+    { server: "b.example", amount: 100_000n },
+  ];
+
+  test("lists what each server was paid today", () => {
+    const lines = spendReport({ maxDailyUsdt: 10 }, history, now, servers);
+    const at = lines.indexOf("By server today:");
+    assert.ok(at > 0, lines.join("\n"));
+    assert.deepEqual(lines.slice(at + 1, at + 3), [
+      "  a.example  $0.2",
+      "  b.example  $0.1",
+    ]);
+  });
+
+  test("names the cap per server when one is set", () => {
+    const text = spendReport(
+      { maxDailyUsdt: 10, maxPerServerDailyUsdt: 1 },
+      history,
+      now,
+      servers,
+    ).join("\n");
+    assert.match(text, /By server today \(each capped at \$1 a day\):/);
+  });
+
+  test("says nothing about servers when none was paid today", () => {
+    const text = spendReport({ maxDailyUsdt: 10 }, history, now).join("\n");
+    assert.doesNotMatch(text, /By server/);
+  });
+});
+
 describe("doctor price check", () => {
   const caps = { maxPerCallUsdt: 0.25, confirmAboveUsdt: 0.05 };
 

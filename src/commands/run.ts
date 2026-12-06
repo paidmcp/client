@@ -18,7 +18,7 @@ import { version } from "../version.js";
 export async function runProxy(endpoint: string): Promise<void> {
   const baseUrl = normalizeEndpoint(endpoint);
   const host = new URL(baseUrl).host;
-  const { cfg, signers, balances, ledger } = await openWallet();
+  const { cfg, signers, balances, ledger, payees } = await openWallet();
 
   const mcp = new Server(
     { name: `paidmcp-proxy:${host}`, version },
@@ -33,6 +33,7 @@ export async function runProxy(endpoint: string): Promise<void> {
     ledger,
     confirm: (message) => confirmPayment(mcp, message, cfg.confirmAboveUsdt),
     payee: host,
+    payees,
     log,
   });
 

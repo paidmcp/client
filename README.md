@@ -160,12 +160,14 @@ Endpoints must use `https://` (plain `http://` is only allowed for `localhost`),
 
 Set in `~/.paidmcp/config.json` (amounts in US dollars):
 
-| Setting            | Default | What it does                                                                                  |
-| ------------------ | ------- | --------------------------------------------------------------------------------------------- |
-| `maxPerCallUsdt`   | `0.25`  | Never pay more than this for one call                                                         |
-| `maxSessionUsdt`   | `5`     | Total per running proxy (resets when the MCP client restarts it)                              |
-| `maxDailyUsdt`     | `10`    | Total per UTC day across all proxies on this machine (kept in `~/.paidmcp/spend-ledger.json`) |
-| `confirmAboveUsdt` | `0.05`  | Payments at or above this need your approval                                                  |
+| Setting                 | Default | What it does                                                                                  |
+| ----------------------- | ------- | --------------------------------------------------------------------------------------------- |
+| `maxPerCallUsdt`        | `0.25`  | Never pay more than this for one call                                                         |
+| `maxSessionUsdt`        | `5`     | Total per running proxy (resets when the MCP client restarts it)                              |
+| `maxDailyUsdt`          | `10`    | Total per UTC day across all proxies on this machine (kept in `~/.paidmcp/spend-ledger.json`) |
+| `confirmAboveUsdt`      | `0.05`  | Payments at or above this need your approval                                                  |
+| `maxPerServerDailyUsdt` | not set | When set: total one server can be paid per UTC day, across all proxies on this machine        |
+| `confirmPayeeChange`    | `false` | When `true`: ask before paying a server at an address it was not paid at before               |
 
 See what has been spent:
 
@@ -173,7 +175,7 @@ See what has been spent:
 npx paidmcp-client spend
 ```
 
-It prints today's total against the daily cap and the total for each of the last 14 days. Nothing is sent anywhere; the totals come from the local ledger.
+It prints today's total against the daily cap, what each server was paid today, and the total for each of the last 14 days. Nothing is sent anywhere; the totals come from the local ledger.
 
 Check a server's prices against your caps before you connect:
 
@@ -186,6 +188,8 @@ For servers that publish a price list (every server built from [paidmcp/template
 How payments are checked:
 
 - **Approval:** the proxy asks through your MCP client's approval prompt (MCP elicitation). If the client cannot show prompts, the payment is refused with an explanation. It is never approved silently. To allow larger payments without a prompt, raise `confirmAboveUsdt`.
+- **A cap per server (optional):** set `maxPerServerDailyUsdt` and no single server can take more than that in a day, whatever the session and daily caps still allow. It is most useful with [directory mode](#directory-mode), where one entry reaches every listed server.
+- **A changed payment address (optional):** with `"confirmPayeeChange": true`, the client remembers the address each server is paid at, per chain, in `~/.paidmcp/payees.json`. The first address is trusted. A payment to a different one needs your approval whatever its amount, and the prompt shows the old and new address. Without approval it is refused. Leave this off for servers that use a new payment address for every call.
 - **Tokens:** only the stablecoins in the table below, at their official contract addresses (the same ones the x402 libraries use). A server asking for any other token, or for a token on another chain's contract, is refused.
 - **Caps are reserved before signing,** so parallel calls and multiple proxies cannot exceed them. They apply to all chains together. A signed payment counts toward the caps even if the server never collects it.
 - **Only the plain x402 `exact` payment** (one transfer of the quoted amount, valid for at most 10 minutes) is signed. On Solana the server's facilitator must pay the network fee: an offer that names your own wallet as fee payer is refused, so you never need SOL.

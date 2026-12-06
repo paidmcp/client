@@ -1,7 +1,13 @@
 import { BalanceCache } from "../chains/balances.js";
 import { type Signers, createSigners } from "../chains/keys.js";
-import { type UserConfig, getLedgerPath, loadConfig } from "../config.js";
+import {
+  type UserConfig,
+  getLedgerPath,
+  getPayeesPath,
+  loadConfig,
+} from "../config.js";
 import { SpendLedger } from "../payments/ledger.js";
+import { PayeeBook } from "../payments/payees.js";
 
 // stdout carries the MCP protocol: every log line must go to stderr.
 export const log = (message: string) => console.error(`[paidmcp] ${message}`);
@@ -11,6 +17,8 @@ export type Wallet = {
   signers: Signers;
   balances: BalanceCache;
   ledger: SpendLedger;
+  /** Set when the user turned on confirmPayeeChange. */
+  payees?: PayeeBook;
 };
 
 /** Loads the config, derives the keys and reads the balances once. */
@@ -29,5 +37,11 @@ export async function openWallet(): Promise<Wallet> {
   log(
     `paying from ${signers.evm.address}${signers.svm ? ` (EVM) and ${signers.svm.address} (Solana)` : ""} on ${cfg.accepted.map((a) => a.label).join(", ")}`,
   );
-  return { cfg, signers, balances, ledger: new SpendLedger(getLedgerPath()) };
+  return {
+    cfg,
+    signers,
+    balances,
+    ledger: new SpendLedger(getLedgerPath()),
+    payees: cfg.confirmPayeeChange ? new PayeeBook(getPayeesPath()) : undefined,
+  };
 }

@@ -4,17 +4,24 @@ All notable changes to `paidmcp-client`, newest first. Versions follow [Semantic
 
 ## 0.8.0 (2026-12-06)
 
-A new command, `call`, makes one paid tool call from the terminal, with no MCP client to set up.
+A new command, `call`, makes one paid tool call from the terminal, and two optional safety settings: a daily cap per server and a check when a server's payment address changes.
 
 ### Added
 
 - `call <endpoint>` lists a server's tools with their arguments, and their prices when the server publishes a price list. It is free and needs no wallet.
 - `call <endpoint> <tool> '<json arguments>'` makes that one call and pays for it from your wallet, with the same caps, daily total and payment checks as the proxy. The result is printed on stdout and everything else on stderr. The exit code is 1 when the call fails or a payment is refused.
 - A payment at or above `confirmAboveUsdt` asks `[y/N]` on the terminal. With no terminal to ask on, such as in a script, it is refused. It is never approved silently.
+- `maxPerServerDailyUsdt` (not set by default) caps what one server can be paid per UTC day, across every proxy on the machine. A call past it is refused with the setting named.
+- `confirmPayeeChange` (off by default) remembers the address each server is paid at, per chain, in `~/.paidmcp/payees.json`. A payment to a different address needs your approval whatever its amount, and is refused without it.
+- `spend` lists what each server was paid today.
+
+### Changed
+
+- The spend ledger also records today's total per server. An older version of the client still reads the file, but drops those per-server totals when it writes to it.
 
 ### Upgrade notes
 
-- Nothing to do. `run`, `directory`, settings, caps and payment checks are unchanged.
+- Nothing to do. Existing settings, caps and payment checks are unchanged, and the two new settings are off until you set them.
 
 ## 0.7.0 (2026-12-06)
 

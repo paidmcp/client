@@ -709,6 +709,44 @@ describe("call: one paid tool call from the terminal", () => {
     );
   });
 
+  test("a cap per server stops the second call, and the payee is recorded", async () => {
+    const capped = mkdtempSync(join(tmpdir(), "paidmcp-e2e-capped-"));
+    try {
+      mkdirSync(join(capped, ".paidmcp"));
+      const config = JSON.parse(
+        readFileSync(join(home, ".paidmcp", "config.json"), "utf8"),
+      );
+      writeFileSync(
+        join(capped, ".paidmcp", "config.json"),
+        JSON.stringify({
+          ...config,
+          maxPerServerDailyUsdt: 0.0015,
+          confirmPayeeChange: true,
+        }),
+      );
+      const before = received.meta;
+      const first = await cli([baseUrl, "meta_tool"], capped);
+      assert.equal(first.code, 0, first.stderr);
+      const second = await cli([baseUrl, "meta_tool"], capped);
+      assert.equal(second.code, 1);
+      assert.match(
+        second.stderr,
+        /Daily cap for 127\.0\.0\.1:\d+ reached \(maxPerServerDailyUsdt=0\.0015, UTC day\)/,
+      );
+      assert.equal(received.meta, before + 1);
+
+      const host = new URL(baseUrl).host;
+      const payees = JSON.parse(
+        readFileSync(join(capped, ".paidmcp", "payees.json"), "utf8"),
+      );
+      assert.deepEqual(payees.servers[host], {
+        "eip155:84532": [PAY_TO.toLowerCase()],
+      });
+    } finally {
+      rmSync(capped, { recursive: true, force: true });
+    }
+  });
+
   test("a payment that needs approval is refused when there is no terminal", async () => {
     const cautious = mkdtempSync(join(tmpdir(), "paidmcp-e2e-call-"));
     try {

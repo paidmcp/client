@@ -4,12 +4,15 @@ import { SpendLedger } from "../payments/ledger.js";
 
 /**
  * What the wallet has spent, as lines to print: today's total against the
- * daily cap, then each recorded day, newest first.
+ * daily cap, what each server was paid today, then each recorded day, newest
+ * first.
  */
 export function spendReport(
-  cfg: Pick<UserConfig, "maxDailyUsdt">,
+  cfg: Pick<UserConfig, "maxDailyUsdt"> &
+    Partial<Pick<UserConfig, "maxPerServerDailyUsdt">>,
   history: ReadonlyArray<{ day: string; amount: bigint }>,
   now = new Date(),
+  servers: ReadonlyArray<{ server: string; amount: bigint }> = [],
 ): string[] {
   const today = now.toISOString().slice(0, 10);
   const cap = toAtomic(cfg.maxDailyUsdt);
@@ -23,6 +26,17 @@ export function spendReport(
     lines.push("No payments recorded yet.");
     return lines;
   }
+  if (servers.length > 0) {
+    const serverCap = cfg.maxPerServerDailyUsdt;
+    lines.push(
+      serverCap === undefined
+        ? "By server today:"
+        : `By server today (each capped at ${formatUsd(toAtomic(serverCap))} a day):`,
+    );
+    for (const entry of servers) {
+      lines.push(`  ${entry.server}  ${formatUsd(entry.amount)}`);
+    }
+  }
   lines.push("By day (UTC), newest first:");
   for (const entry of days) {
     lines.push(`  ${entry.day}  ${formatUsd(entry.amount)}`);
@@ -35,6 +49,12 @@ export function spendReport(
 
 export function showSpend(): void {
   const cfg = loadConfig();
-  const history = new SpendLedger(getLedgerPath()).history();
-  for (const line of spendReport(cfg, history)) console.log(line);
+  const ledger = new SpendLedger(getLedgerPath());
+  const lines = spendReport(
+    cfg,
+    ledger.history(),
+    new Date(),
+    ledger.serversToday(),
+  );
+  for (const line of lines) console.log(line);
 }

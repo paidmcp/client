@@ -13,6 +13,16 @@ export async function runDoctor(endpoint?: string): Promise<void> {
   console.log(
     `- caps (USD): per call ${cfg.maxPerCallUsdt}, per session ${cfg.maxSessionUsdt}, per day ${cfg.maxDailyUsdt}; confirm at ${cfg.confirmAboveUsdt}+`,
   );
+  if (cfg.maxPerServerDailyUsdt !== undefined) {
+    console.log(
+      `- each server is capped at ${cfg.maxPerServerDailyUsdt} per day (maxPerServerDailyUsdt)`,
+    );
+  }
+  if (cfg.confirmPayeeChange) {
+    console.log(
+      "- a changed payment address needs your approval (confirmPayeeChange)",
+    );
+  }
   for (const warning of cfg.warnings) console.log("- warning:", warning);
   if (!endpoint) {
     console.log('- endpoint check skipped (pass "paidmcp doctor <endpoint>")');

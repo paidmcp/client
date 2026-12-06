@@ -182,7 +182,7 @@ export async function runCall(
 
   const toolArguments = parseToolArguments(argumentsJson);
   const host = new URL(baseUrl).host;
-  const { cfg, signers, balances, ledger } = await openWallet();
+  const { cfg, signers, balances, ledger, payees } = await openWallet();
   const session: SessionBudget = { reservedAtomic: 0n };
 
   const paymentClient = createPaymentClient({
@@ -193,6 +193,7 @@ export async function runCall(
     ledger,
     confirm: (message) => confirmAtTerminal(message, cfg.confirmAboveUsdt),
     payee: host,
+    payees,
     log,
     session,
   });
