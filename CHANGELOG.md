@@ -2,7 +2,7 @@
 
 All notable changes to `paidmcp-client`, newest first. Versions follow [Semantic Versioning](https://semver.org/). Each entry starts with a one-line summary; "Upgrade notes" lists anything you need to do when you update.
 
-## 0.8.0 (2026-12-06)
+## 0.8.0 (2026-12-08)
 
 A new command, `call`, makes one paid tool call from the terminal, and two optional safety settings: a daily cap per server and a check when a server's payment address changes.
 
