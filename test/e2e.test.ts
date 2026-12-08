@@ -3,7 +3,14 @@
 // A fake RPC (helpers/fake-chain.ts) reports balances on Base Sepolia and
 // Solana devnet; nothing touches a chain.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFile } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import {
   createServer,
   type IncomingMessage,
@@ -629,5 +636,175 @@ describe("directory mode: one proxy for every listed server", () => {
     });
     assert.equal(result.isError, true);
     assert.match(textOf(result), /Invalid arguments: tool/);
+  });
+});
+
+describe("call: one paid tool call from the terminal", () => {
+  /** Runs the real CLI with no terminal attached, as a script would. */
+  const cli = (args: string[], homeDir = home) =>
+    new Promise<{ code: number; stdout: string; stderr: string }>((done) => {
+      const child = execFile(
+        process.execPath,
+        [
+          "--import",
+          "tsx",
+          resolve(import.meta.dirname, "../src/cli.ts"),
+          "call",
+          ...args,
+        ],
+        { env: { PATH: process.env.PATH ?? "", HOME: homeDir } },
+        (error, stdout, stderr) =>
+          done({
+            code: typeof error?.code === "number" ? error.code : 0,
+            stdout,
+            stderr,
+          }),
+      );
+      child.stdin?.end();
+    });
+
+  test("with no tool, lists the server's tools and pays nothing", async () => {
+    const before = { ...received };
+    const result = await cli([baseUrl]);
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /^meta_tool\n {2}arguments: no arguments/);
+    assert.match(result.stdout, /\nsolana_tool\n/);
+    assert.match(result.stderr, /Call one with: npx paidmcp-client call/);
+    assert.deepEqual(received, before);
+  });
+
+  test("pays once and prints only the result on stdout", async () => {
+    const before = received.meta;
+    const result = await cli([baseUrl, "meta_tool", "{}"]);
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(result.stdout, '{"answer":42}\n');
+    assert.match(result.stderr, /signed payment of \$0\.001/);
+    assert.equal(received.meta, before + 1);
+  });
+
+  test("a refused payment exits 1 with the reason and no result", async () => {
+    const before = { ...received };
+    const result = await cli([baseUrl, "offsite_pointer"]);
+    assert.equal(result.code, 1);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /Refused to pay/);
+    assert.match(result.stderr, /nothing was paid for this call/);
+    assert.deepEqual(received, before);
+  });
+
+  test("arguments that are not a JSON object stop before anything is called", async () => {
+    const before = { ...received };
+    const result = await cli([baseUrl, "meta_tool", "symbol=BTC"]);
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /not valid JSON/);
+    assert.deepEqual(received, before);
+  });
+
+  test("a server that cannot be reached is named in the error", async () => {
+    const result = await cli(["http://127.0.0.1:9"]);
+    assert.equal(result.code, 1);
+    assert.match(
+      result.stderr,
+      /^Could not connect to http:\/\/127\.0\.0\.1:9\/mcp: /,
+    );
+  });
+
+  test("a server that refuses the client's MCP revision is explained", async () => {
+    // What a server on revision 2026-07-28 answers when its owner has
+    // switched off serving older clients.
+    const modernOnly = createServer(async (req, res) => {
+      const { id, params } = JSON.parse(await readBody(req));
+      res.statusCode = 400;
+      res.setHeader("content-type", "application/json");
+      res.end(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id,
+          error: {
+            code: -32022,
+            message: `Unsupported protocol version: ${params.protocolVersion}`,
+            data: {
+              supported: ["2026-07-28"],
+              requested: params.protocolVersion,
+            },
+          },
+        }),
+      );
+    });
+    await new Promise<void>((done) => modernOnly.listen(0, "127.0.0.1", done));
+    const url = `http://127.0.0.1:${(modernOnly.address() as AddressInfo).port}`;
+    try {
+      for (const args of [[url], [url, "meta_tool"]]) {
+        const result = await cli(args);
+        assert.equal(result.code, 1);
+        assert.match(
+          result.stderr,
+          /Could not connect to http:\/\/127\.0\.0\.1:\d+\/mcp: the server does not accept MCP revision \d{4}-\d{2}-\d{2}, the newest this client speaks \(it accepts only 2026-07-28\)/,
+        );
+        assert.doesNotMatch(result.stderr, /jsonrpc/);
+      }
+    } finally {
+      await new Promise((done) => modernOnly.close(done));
+    }
+  });
+
+  test("a cap per server stops the second call, and the payee is recorded", async () => {
+    const capped = mkdtempSync(join(tmpdir(), "paidmcp-e2e-capped-"));
+    try {
+      mkdirSync(join(capped, ".paidmcp"));
+      const config = JSON.parse(
+        readFileSync(join(home, ".paidmcp", "config.json"), "utf8"),
+      );
+      writeFileSync(
+        join(capped, ".paidmcp", "config.json"),
+        JSON.stringify({
+          ...config,
+          maxPerServerDailyUsdt: 0.0015,
+          confirmPayeeChange: true,
+        }),
+      );
+      const before = received.meta;
+      const first = await cli([baseUrl, "meta_tool"], capped);
+      assert.equal(first.code, 0, first.stderr);
+      const second = await cli([baseUrl, "meta_tool"], capped);
+      assert.equal(second.code, 1);
+      assert.match(
+        second.stderr,
+        /Daily cap for 127\.0\.0\.1:\d+ reached \(maxPerServerDailyUsdt=0\.0015, UTC day\)/,
+      );
+      assert.equal(received.meta, before + 1);
+
+      const host = new URL(baseUrl).host;
+      const payees = JSON.parse(
+        readFileSync(join(capped, ".paidmcp", "payees.json"), "utf8"),
+      );
+      assert.deepEqual(payees.servers[host], {
+        "eip155:84532": [PAY_TO.toLowerCase()],
+      });
+    } finally {
+      rmSync(capped, { recursive: true, force: true });
+    }
+  });
+
+  test("a payment that needs approval is refused when there is no terminal", async () => {
+    const cautious = mkdtempSync(join(tmpdir(), "paidmcp-e2e-call-"));
+    try {
+      mkdirSync(join(cautious, ".paidmcp"));
+      const config = JSON.parse(
+        readFileSync(join(home, ".paidmcp", "config.json"), "utf8"),
+      );
+      writeFileSync(
+        join(cautious, ".paidmcp", "config.json"),
+        JSON.stringify({ ...config, confirmAboveUsdt: 0.0005 }),
+      );
+      const before = { ...received };
+      const result = await cli([baseUrl, "meta_tool"], cautious);
+      assert.equal(result.code, 1);
+      assert.equal(result.stdout, "");
+      assert.match(result.stderr, /there is no terminal to ask on/);
+      assert.deepEqual(received, before);
+    } finally {
+      rmSync(cautious, { recursive: true, force: true });
+    }
   });
 });

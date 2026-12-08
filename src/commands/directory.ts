@@ -125,7 +125,7 @@ export async function runDirectory(
   const source = new DirectorySource(
     options.url ? checkDirectoryUrl(options.url) : DIRECTORY_URL,
   );
-  const { cfg, signers, balances, ledger } = await openWallet();
+  const { cfg, signers, balances, ledger, payees } = await openWallet();
   const walletChains = cfg.accepted.map((asset) => asset.key);
   const usd = (value: number) => formatUsd(toAtomic(value));
 
@@ -205,6 +205,8 @@ export async function runDirectory(
           confirm: (message) =>
             confirmPayment(mcp, message, cfg.confirmAboveUsdt),
           payee: `${listing.name} (${host})`,
+          server: host,
+          payees,
           log,
           session,
           quoteCheck,

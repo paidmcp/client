@@ -48,6 +48,11 @@ const UserConfigSchema = z.object({
   maxSessionUsdt: z.number().positive().default(5),
   maxDailyUsdt: z.number().positive().default(10),
   confirmAboveUsdt: z.number().nonnegative().default(0.05),
+  // Off unless set: a cap on what one server can be paid per UTC day.
+  maxPerServerDailyUsdt: z.number().positive().optional(),
+  // Off unless set: ask before paying a server at an address it has not
+  // been paid at before.
+  confirmPayeeChange: z.boolean().default(false),
 });
 
 export type UserConfig = Pick<
@@ -58,6 +63,8 @@ export type UserConfig = Pick<
   | "maxSessionUsdt"
   | "maxDailyUsdt"
   | "confirmAboveUsdt"
+  | "maxPerServerDailyUsdt"
+  | "confirmPayeeChange"
 > & {
   /** The chains and tokens payments may use, in order of preference. */
   accepted: AcceptedAsset[];
@@ -74,6 +81,10 @@ export function getConfigPath(): string {
 
 export function getLedgerPath(): string {
   return join(getConfigDir(), "spend-ledger.json");
+}
+
+export function getPayeesPath(): string {
+  return join(getConfigDir(), "payees.json");
 }
 
 export function loadConfig(): UserConfig {
@@ -152,6 +163,8 @@ export function resolveConfig(raw: unknown): UserConfig {
     maxSessionUsdt: parsed.maxSessionUsdt,
     maxDailyUsdt: parsed.maxDailyUsdt,
     confirmAboveUsdt: parsed.confirmAboveUsdt,
+    maxPerServerDailyUsdt: parsed.maxPerServerDailyUsdt,
+    confirmPayeeChange: parsed.confirmPayeeChange,
     accepted,
     warnings,
   };

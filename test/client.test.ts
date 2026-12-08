@@ -18,6 +18,7 @@ import {
   explainPaymentError,
 } from "../src/payments/client.js";
 import { SpendLedger } from "../src/payments/ledger.js";
+import { PayeeBook } from "../src/payments/payees.js";
 import {
   EVM_PAYEE,
   SOL_PAYEE,
@@ -46,7 +47,12 @@ function client(
   limits: Partial<SpendLimits> = {},
   approve = true,
   prompts: string[] = [],
-  extra: Pick<PaymentClientOptions, "session" | "quoteCheck"> = {},
+  extra: Partial<
+    Pick<
+      PaymentClientOptions,
+      "session" | "quoteCheck" | "payees" | "payee" | "server"
+    >
+  > = {},
 ) {
   const balances = new BalanceCache(live, { evm: EVM_WALLET });
   for (const a of live) balances.balances.set(a.network, 10n ** 12n);
@@ -78,8 +84,8 @@ function client(
       prompts.push(message);
       return { approved: approve, reason: "Payment was not approved." };
     },
-    payee: "paid.example",
     log: () => {},
+    payee: "paid.example",
     ...extra,
   });
 }
@@ -226,5 +232,134 @@ describe("payment client refusals", () => {
     } as PaymentRequirements;
     await assert.rejects(pay(client(), own), /fee payer is this wallet/);
     assert.equal(ledger.spentToday(), 0n);
+  });
+});
+
+describe("a cap per server", () => {
+  const to = (server: string, limits: Partial<SpendLimits> = {}) =>
+    client({ maxPerServerDailyUsdt: 0.15, ...limits }, true, [], {
+      payee: `Listing (${server})`,
+      server,
+    });
+
+  test("stops one server at its daily cap and leaves the others alone", async () => {
+    await pay(to("a.example"), base(0.1));
+    // A second proxy for the same server sees the same total.
+    await assert.rejects(
+      pay(to("a.example"), base(0.1)),
+      /Daily cap for a\.example reached \(maxPerServerDailyUsdt=0\.15, UTC day\)/,
+    );
+    await pay(to("b.example"), base(0.1));
+    assert.equal(signatures, 2);
+    assert.equal(ledger.spentToday(), toAtomic(0.2));
+    assert.deepEqual(ledger.serversToday(), [
+      { server: "a.example", amount: toAtomic(0.1) },
+      { server: "b.example", amount: toAtomic(0.1) },
+    ]);
+  });
+
+  test("is off unless set, and the totals per server are still kept", async () => {
+    const c = client();
+    await pay(c, base(0.2));
+    await pay(c, base(0.2));
+    assert.deepEqual(ledger.serversToday(), [
+      { server: "paid.example", amount: toAtomic(0.4) },
+    ]);
+  });
+
+  test("a payment that is not signed gives the server's total back", async () => {
+    failSigning = true;
+    await assert.rejects(pay(to("a.example"), base(0.1)));
+    assert.deepEqual(ledger.serversToday(), []);
+    failSigning = false;
+    await pay(to("a.example"), base(0.15));
+    assert.equal(signatures, 1);
+  });
+});
+
+describe("a changed payment address", () => {
+  const OTHER = "0x3333333333333333333333333333333333333333";
+  const at = (payTo: string, usd = 0.01) => ({ ...base(usd), payTo });
+  const book = () => new PayeeBook(join(dir, "payees.json"));
+  const watching = (approve: boolean, prompts: string[] = []) =>
+    client({}, approve, prompts, { payees: book() });
+
+  test("the first address is trusted, and paying it again asks nothing", async () => {
+    const prompts: string[] = [];
+    const c = watching(false, prompts);
+    await pay(c, at(EVM_PAYEE));
+    await pay(c, at(EVM_PAYEE));
+    assert.equal(signatures, 2);
+    assert.deepEqual(prompts, []);
+    // An EVM address in another letter case is the same address.
+    assert.equal(
+      book().changedFrom(
+        "paid.example",
+        BASE_NETWORK_MAINNET,
+        EVM_PAYEE.toUpperCase().replace("0X", "0x"),
+      ),
+      undefined,
+    );
+  });
+
+  test("a new address asks first, however small the payment", async () => {
+    await pay(watching(true), at(EVM_PAYEE));
+    const prompts: string[] = [];
+    await pay(watching(true, prompts), at(OTHER));
+    assert.equal(prompts.length, 1);
+    assert.match(
+      prompts[0],
+      new RegExp(
+        `^paid\\.example asks to be paid at ${OTHER}, an address it was not paid at before \\(before: ${EVM_PAYEE.toLowerCase()}\\)\\. Only approve if you expect this change\\. Pay \\$0\\.01 `,
+      ),
+    );
+    // Once approved, the new address is known too.
+    const later: string[] = [];
+    await pay(watching(false, later), at(OTHER));
+    assert.deepEqual(later, []);
+    assert.equal(signatures, 3);
+  });
+
+  test("without approval nothing is signed, reserved or remembered", async () => {
+    await pay(watching(true), at(EVM_PAYEE));
+    const spent = ledger.spentToday();
+    await assert.rejects(
+      pay(watching(false), at(OTHER)),
+      /the payment address of paid\.example changed to 0x3333.*needs your approval \(confirmPayeeChange\)/,
+    );
+    assert.equal(signatures, 1);
+    assert.equal(ledger.spentToday(), spent);
+    assert.deepEqual(
+      book().changedFrom("paid.example", BASE_NETWORK_MAINNET, OTHER),
+      [EVM_PAYEE.toLowerCase()],
+    );
+  });
+
+  test("is off unless a payee book is given", async () => {
+    const prompts: string[] = [];
+    const c = client({}, false, prompts);
+    await pay(c, at(EVM_PAYEE));
+    await pay(c, at(OTHER));
+    assert.equal(signatures, 2);
+    assert.deepEqual(prompts, []);
+  });
+
+  test("addresses are kept per server and per network", () => {
+    const payees = book();
+    payees.remember("a.example", BASE_NETWORK_MAINNET, EVM_PAYEE);
+    payees.remember("a.example", SOLANA_MAINNET, SOL_PAYEE);
+    assert.equal(
+      payees.changedFrom("b.example", BASE_NETWORK_MAINNET, OTHER),
+      undefined,
+    );
+    assert.equal(
+      payees.changedFrom("a.example", SOLANA_MAINNET, SOL_PAYEE),
+      undefined,
+    );
+    // Solana addresses are case sensitive.
+    assert.deepEqual(
+      payees.changedFrom("a.example", SOLANA_MAINNET, SOL_PAYEE.toLowerCase()),
+      [SOL_PAYEE],
+    );
   });
 });

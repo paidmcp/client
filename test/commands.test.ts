@@ -2,8 +2,15 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PassThrough } from "node:stream";
 import { after, describe, test } from "node:test";
 import { acceptedAssets } from "../src/chains/chains.js";
+import {
+  confirmAtTerminal,
+  parseToolArguments,
+  resultText,
+  toolLines,
+} from "../src/commands/call.js";
 import {
   TESTNET_FAUCET_URL,
   fundingInstructions,
@@ -105,6 +112,40 @@ describe("spend", () => {
   });
 });
 
+describe("spend by server", () => {
+  const now = new Date("2026-12-06T10:00:00Z");
+  const history = [{ day: "2026-12-06", amount: 300_000n }];
+  const servers = [
+    { server: "a.example", amount: 200_000n },
+    { server: "b.example", amount: 100_000n },
+  ];
+
+  test("lists what each server was paid today", () => {
+    const lines = spendReport({ maxDailyUsdt: 10 }, history, now, servers);
+    const at = lines.indexOf("By server today:");
+    assert.ok(at > 0, lines.join("\n"));
+    assert.deepEqual(lines.slice(at + 1, at + 3), [
+      "  a.example  $0.2",
+      "  b.example  $0.1",
+    ]);
+  });
+
+  test("names the cap per server when one is set", () => {
+    const text = spendReport(
+      { maxDailyUsdt: 10, maxPerServerDailyUsdt: 1 },
+      history,
+      now,
+      servers,
+    ).join("\n");
+    assert.match(text, /By server today \(each capped at \$1 a day\):/);
+  });
+
+  test("says nothing about servers when none was paid today", () => {
+    const text = spendReport({ maxDailyUsdt: 10 }, history, now).join("\n");
+    assert.doesNotMatch(text, /By server/);
+  });
+});
+
 describe("doctor price check", () => {
   const caps = { maxPerCallUsdt: 0.25, confirmAboveUsdt: 0.05 };
 
@@ -149,6 +190,104 @@ describe("doctor price check", () => {
     const lines = priceReport(many, caps);
     assert.equal(lines[0], "prices: 8 paid tools, $1 per call");
     assert.match(lines[1], /and 3 more/);
+  });
+});
+
+describe("call", () => {
+  test("arguments are one JSON object, or nothing", () => {
+    assert.deepEqual(parseToolArguments(), {});
+    assert.deepEqual(parseToolArguments(" "), {});
+    assert.deepEqual(parseToolArguments('{"symbol":"BTC","limit":2}'), {
+      symbol: "BTC",
+      limit: 2,
+    });
+    assert.throws(() => parseToolArguments("symbol=BTC"), /not valid JSON/);
+    assert.throws(() => parseToolArguments('["BTC"]'), /one JSON object/);
+    assert.throws(() => parseToolArguments("null"), /one JSON object/);
+  });
+
+  test("a tool list shows prices, arguments and which are optional", () => {
+    const lines = toolLines(
+      [
+        {
+          name: "get_price",
+          description: "Current price of a token.",
+          inputSchema: {
+            type: "object",
+            properties: {
+              symbol: { type: "string" },
+              currency: { type: "string" },
+            },
+            required: ["symbol"],
+          },
+        },
+        { name: "health", inputSchema: { type: "object" } },
+        { name: "unlisted", inputSchema: { type: "object", properties: {} } },
+      ],
+      [
+        { name: "get_price", priceUsdt: 0.001 },
+        { name: "health", priceUsdt: 0 },
+      ],
+    );
+    assert.deepEqual(lines, [
+      "get_price  $0.001 per call",
+      "  arguments: symbol (string), currency? (string)",
+      "  Current price of a token.",
+      "health  free",
+      "  arguments: no arguments",
+      "unlisted",
+      "  arguments: no arguments",
+    ]);
+    assert.deepEqual(toolLines([], undefined), ["The server lists no tools."]);
+  });
+
+  test("a result prints its text, and says what it left out", () => {
+    assert.equal(
+      resultText({
+        content: [
+          { type: "text", text: "one" },
+          { type: "image", data: "AAAA", mimeType: "image/png" },
+        ],
+      }),
+      "one\n[image content, not shown]",
+    );
+    assert.equal(
+      resultText({ content: [], structuredContent: { answer: 42 } }),
+      '{\n  "answer": 42\n}',
+    );
+  });
+
+  const terminal = (isTTY: boolean) => {
+    const input = Object.assign(new PassThrough(), { isTTY });
+    const output = Object.assign(new PassThrough(), { isTTY });
+    let shown = "";
+    output.on("data", (chunk) => (shown += String(chunk)));
+    return { input, output, shown: () => shown };
+  };
+
+  test("approval is asked on the terminal, and only yes approves", async () => {
+    for (const [answer, approved] of [
+      ["y", true],
+      ["YES", true],
+      ["", false],
+      ["n", false],
+      ["yeah", false],
+    ] as const) {
+      const io = terminal(true);
+      const decision = confirmAtTerminal("Pay $0.10 to example.com?", 0.05, io);
+      io.input.write(`${answer}\n`);
+      assert.equal((await decision).approved, approved, `answer "${answer}"`);
+      assert.match(io.shown(), /Pay \$0\.10 to example\.com\? \[y\/N\] /);
+    }
+  });
+
+  test("with no terminal, a payment that needs approval is refused", async () => {
+    const io = terminal(false);
+    const decision = await confirmAtTerminal("Pay?", 0.05, io);
+    assert.equal(decision.approved, false);
+    assert.match(decision.reason, /no terminal to ask on/);
+    assert.match(decision.reason, /confirmAboveUsdt=0\.05/);
+    assert.equal(io.shown(), "");
   });
 });
 

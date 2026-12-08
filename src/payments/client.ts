@@ -7,6 +7,7 @@ import { type AcceptedAsset, findAcceptedAsset } from "../chains/chains.js";
 import type { Signers } from "../chains/keys.js";
 import { formatUsd, toAtomic } from "../money.js";
 import type { SpendLedger } from "./ledger.js";
+import type { PayeeBook } from "./payees.js";
 import {
   refusalReason,
   selectRequirement,
@@ -18,6 +19,8 @@ export type SpendLimits = {
   maxSessionUsdt: number;
   maxDailyUsdt: number;
   confirmAboveUsdt: number;
+  /** A cap on what one server is paid per UTC day; none when omitted. */
+  maxPerServerDailyUsdt?: number;
 };
 
 /**
@@ -36,6 +39,16 @@ export type PaymentClientOptions = {
   confirm: (message: string) => Promise<{ approved: boolean; reason: string }>;
   /** Who is paid, for the approval prompt. */
   payee: string;
+  /**
+   * The server's host: what its daily total and its known payment
+   * addresses are kept under. The payee text when omitted.
+   */
+  server?: string;
+  /**
+   * When given, a payment to an address this server was not paid at before
+   * needs approval, whatever its amount.
+   */
+  payees?: PayeeBook;
   log: (message: string) => void;
   /** The session total to count against; a new one when omitted. */
   session?: SessionBudget;
@@ -60,6 +73,11 @@ export function createPaymentClient(opts: PaymentClientOptions): x402Client {
   const maxSessionAtomic = toAtomic(limits.maxSessionUsdt);
   const maxDailyAtomic = toAtomic(limits.maxDailyUsdt);
   const confirmAboveAtomic = toAtomic(limits.confirmAboveUsdt);
+  const maxPerServerAtomic =
+    limits.maxPerServerDailyUsdt === undefined
+      ? undefined
+      : toAtomic(limits.maxPerServerDailyUsdt);
+  const server = opts.server ?? opts.payee;
   const ownAddresses = [signers.evm.address, signers.svm?.address].filter(
     (a): a is NonNullable<typeof a> => Boolean(a),
   );
@@ -119,24 +137,57 @@ export function createPaymentClient(opts: PaymentClientOptions): x402Client {
         reason: `Session cap reached (maxSessionUsdt=${limits.maxSessionUsdt}). Restart the MCP server to reset it.`,
       };
     }
-    const day = ledger.reserve(amount, maxDailyAtomic);
-    if (!day) {
+    const reserved = ledger.reserveFor(server, amount, {
+      daily: maxDailyAtomic,
+      server: maxPerServerAtomic,
+    });
+    if ("refused" in reserved) {
       return {
         abort: true,
-        reason: `Daily cap reached (maxDailyUsdt=${limits.maxDailyUsdt}, UTC day).`,
+        reason:
+          reserved.refused === "server"
+            ? `Daily cap for ${server} reached (maxPerServerDailyUsdt=${limits.maxPerServerDailyUsdt}, UTC day).`
+            : `Daily cap reached (maxDailyUsdt=${limits.maxDailyUsdt}, UTC day).`,
       };
     }
+    const { day } = reserved;
     session.reservedAtomic += amount;
     reservations.set(requirement, { amount, day });
 
-    if (amount >= confirmAboveAtomic) {
+    const payTo = String(requirement.payTo);
+    let before: string[] | undefined;
+    try {
+      before = opts.payees?.changedFrom(server, requirement.network, payTo);
+    } catch (error) {
+      releaseReservation(requirement);
+      return {
+        abort: true,
+        reason: error instanceof Error ? error.message : String(error),
+      };
+    }
+    if (amount >= confirmAboveAtomic || before) {
+      const question = `Pay ${formatUsd(amount)} in ${asset.label} to ${opts.payee}?`;
       const decision = await opts.confirm(
-        `Pay ${formatUsd(amount)} in ${asset.label} to ${opts.payee}?`,
+        before
+          ? `${server} asks to be paid at ${payTo}, an address it was not paid at before (before: ${before.join(", ")}). Only approve if you expect this change. ${question}`
+          : question,
       );
       if (!decision.approved) {
         releaseReservation(requirement);
-        return { abort: true, reason: decision.reason };
+        return {
+          abort: true,
+          reason: before
+            ? `Refused: the payment address of ${server} changed to ${payTo} (before: ${before.join(", ")}). A changed address needs your approval (confirmPayeeChange), and it was not given. To approve it, make the call once with "npx paidmcp-client call" in a terminal.`
+            : decision.reason,
+        };
       }
+    }
+    try {
+      opts.payees?.remember(server, requirement.network, payTo);
+    } catch (error) {
+      log(
+        `could not record the payment address of ${server}: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
     return undefined;
   });
@@ -160,7 +211,7 @@ export function createPaymentClient(opts: PaymentClientOptions): x402Client {
     if (!reservation) return;
     reservations.delete(requirement);
     session.reservedAtomic -= reservation.amount;
-    ledger.release(reservation.amount, reservation.day);
+    ledger.release(reservation.amount, reservation.day, server);
   }
 
   return paymentClient;
