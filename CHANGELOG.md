@@ -2,6 +2,30 @@
 
 All notable changes to `paidmcp-client`, newest first. Versions follow [Semantic Versioning](https://semver.org/). Each entry starts with a one-line summary; "Upgrade notes" lists anything you need to do when you update.
 
+## 0.9.0 (2026-12-13)
+
+Checks of the address being paid: never a sanctioned or frozen wallet, and never another wallet than the one a server's listing names.
+
+### Added
+
+- In directory mode, a payment is refused when the listing names the server's wallet for the payment's chain (the new optional `payTo` field of directory.json) and the server asks to be paid at another address. The refusal names both addresses. A listing without a wallet for that chain is checked as before.
+- `run` and `call` look the endpoint up in the directory. A listed endpoint gets the same limits as in directory mode: never more than a tool's listed price, a tool with no listed price only if it is free, and only to the listed wallet. `--directory-url <url>` looks endpoints up in another directory.
+- Payments to an address on the US Treasury OFAC SDN list are refused. The list's EVM and Solana addresses ship with the client, with the list's source and date; nothing is looked up online. `npm run update-sanctions` regenerates the list from the Treasury's current sdn.xml.
+- Payments to an address the free on-chain sanctions oracle lists are refused, on Base, Polygon, Arbitrum, Optimism and Base Sepolia, the chains where it is deployed.
+- Payments to a frozen wallet are refused: an address on the USDC blacklist, on the USDT0 blocklist on Plasma, or whose USDC token account on Solana is frozen.
+- When a server publishes its wallets at `/.well-known/x402` and has no listed wallet for the chain, a payment to an address that file does not name is refused. The file is read only from the server being paid. It is a weaker signal than a listing, since whoever controls the server controls both.
+- These answers are kept for a day, in `~/.paidmcp/payee-checks.json` and `~/.paidmcp/seller-wallets.json`.
+
+### Changed
+
+- When a chain's RPC cannot answer a check, the payment goes ahead and the proxy log says the check was skipped. A missing or unreadable wallet file is ignored without a message.
+- `~/.paidmcp/payees.json` (`confirmPayeeChange`) is now written under the same lock as the spend ledger, so two proxies that pay at once cannot lose each other's addresses. `confirmPayeeChange` is still off by default.
+
+### Upgrade notes
+
+- Nothing to set: the checks are on for everyone and need no config.
+- If you use `run` or `call` with a server listed on paidmcp.dev, its listed prices now apply, as they do in directory mode. A call to one of its tools that the listing does not price is refused unless the tool is free.
+
 ## 0.8.0 (2026-12-08)
 
 A new command, `call`, makes one paid tool call from the terminal, and two optional safety settings: a daily cap per server and a check when a server's payment address changes.
