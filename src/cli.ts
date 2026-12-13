@@ -62,8 +62,12 @@ program
 program
   .command("run <endpoint>")
   .description("Run stdio MCP proxy")
-  .action(async (endpoint) => {
-    await runProxy(endpoint);
+  .option(
+    "--directory-url <url>",
+    "Look the server up in another directory.json (https only)",
+  )
+  .action(async (endpoint, options) => {
+    await runProxy(endpoint, { directoryUrl: options.directoryUrl });
   });
 program
   .command("directory")
@@ -82,13 +86,17 @@ program
   .description(
     "List a server's tools, or call one from the terminal and pay for it inside your caps",
   )
-  .action(async (endpoint, tool, toolArguments) => {
-    const code = await runCall(endpoint, tool, toolArguments).catch(
-      (error: unknown) => {
-        console.error(error instanceof Error ? error.message : String(error));
-        return 1;
-      },
-    );
+  .option(
+    "--directory-url <url>",
+    "Look the server up in another directory.json (https only)",
+  )
+  .action(async (endpoint, tool, toolArguments, options) => {
+    const code = await runCall(endpoint, tool, toolArguments, {
+      directoryUrl: options.directoryUrl,
+    }).catch((error: unknown) => {
+      console.error(error instanceof Error ? error.message : String(error));
+      return 1;
+    });
     // Exit explicitly, once stdout is flushed: the server's event stream
     // can keep the process open.
     process.stdout.write("", () => process.exit(code));

@@ -14,6 +14,8 @@ import {
   type Listing,
   capOutcome,
   checkDirectoryUrl,
+  listedPayeeRefusal,
+  listedPriceRefusal,
   payableChains,
   searchTools,
 } from "../directory/listings.js";
@@ -151,20 +153,32 @@ export async function runDirectory(
   function quoteCheck(amount: bigint): string | undefined {
     const scope = callScope.getStore();
     if (!scope) return "this payment does not belong to a listed tool call";
-    if (scope.listedAtomic === undefined) {
-      return `"${scope.tool}" has no listed price in the directory, so nothing is paid for it`;
-    }
-    if (amount > scope.listedAtomic) {
-      return `the server asks ${formatUsd(amount)} for "${scope.tool}", more than its listed price of ${formatUsd(scope.listedAtomic)}`;
-    }
-    return undefined;
+    return listedPriceRefusal(scope.tool, scope.listedAtomic, amount);
   }
 
-  /** The checks every payment address gets (see PayeeGuard). */
-  function payeeCheck(listing: Listing) {
-    const origin = new URL(listing.baseUrl).origin;
-    return (requirement: PaymentRequirements, asset: AcceptedAsset) =>
-      guard.check(requirement, asset, { server: listing.name, origin });
+  /**
+   * Only to the listed wallet, when the listing names one for the chain,
+   * as the directory lists it now (a connection outlives a refresh).
+   */
+  function payeeCheck(connected: Listing) {
+    const origin = new URL(connected.baseUrl).origin;
+    return async (requirement: PaymentRequirements, asset: AcceptedAsset) => {
+      const listing =
+        (await source.find(connected.id).catch(() => undefined)) ?? connected;
+      return (
+        listedPayeeRefusal(
+          listing,
+          requirement.network,
+          String(requirement.payTo),
+          asset.label,
+        ) ??
+        guard.check(requirement, asset, {
+          server: listing.name,
+          origin,
+          listedPayTo: listing.payTo,
+        })
+      );
+    };
   }
 
   type Connection = {

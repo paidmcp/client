@@ -1,6 +1,7 @@
 import { createInterface } from "node:readline/promises";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { SingleServerChecks } from "../directory/listed-server.js";
 import { normalizeEndpoint } from "../endpoint.js";
 import { formatUsd, toAtomic } from "../money.js";
 import { type SessionBudget, createPaymentClient } from "../payments/client.js";
@@ -177,6 +178,7 @@ export async function runCall(
   endpoint: string,
   tool?: string,
   argumentsJson?: string,
+  options: { directoryUrl?: string } = {},
 ): Promise<number> {
   const baseUrl = normalizeEndpoint(endpoint);
   if (!tool) return listTools(baseUrl);
@@ -184,8 +186,12 @@ export async function runCall(
   const toolArguments = parseToolArguments(argumentsJson);
   const host = new URL(baseUrl).host;
   const { cfg, signers, balances, ledger, payees, guard } = await openWallet();
-  const origin = new URL(baseUrl).origin;
   const session: SessionBudget = { reservedAtomic: 0n };
+  const checks = new SingleServerChecks(baseUrl, {
+    guard,
+    log,
+    directoryUrl: options.directoryUrl,
+  });
 
   const paymentClient = createPaymentClient({
     accepted: cfg.accepted,
@@ -198,8 +204,8 @@ export async function runCall(
     payees,
     log,
     session,
-    payeeCheck: (requirement, asset) =>
-      guard.check(requirement, asset, { server: host, origin }),
+    quoteCheck: checks.quoteCheck,
+    payeeCheck: checks.payeeCheck,
   });
   const upstream = await reaching(
     baseUrl,
@@ -211,10 +217,9 @@ export async function runCall(
   );
 
   try {
-    const result = await upstream.callTool({
-      name: tool,
-      arguments: toolArguments,
-    });
+    const result = await checks.scope.run(tool, () =>
+      upstream.callTool({ name: tool, arguments: toolArguments }),
+    );
     const text = resultText(result);
     if (result.isError) console.error(text);
     else console.log(text);

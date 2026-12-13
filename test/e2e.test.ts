@@ -560,6 +560,67 @@ describe("paying in-band x402 requests through the proxy", () => {
   });
 });
 
+describe("run: a listed server gets the directory's limits", () => {
+  let client: Client;
+
+  before(async () => {
+    client = new Client({ name: "e2e", version: "0" }, { capabilities: {} });
+    await client.connect(
+      new StdioClientTransport({
+        command: process.execPath,
+        args: [
+          "--import",
+          "tsx",
+          resolve(import.meta.dirname, "../src/cli.ts"),
+          "run",
+          baseUrl,
+          "--directory-url",
+          `${baseUrl}/directory.json`,
+        ],
+        env: { PATH: process.env.PATH ?? "", HOME: home },
+        stderr: "ignore",
+      }),
+    );
+  });
+  after(() => client.close());
+
+  const call = async (name: string) => {
+    const result = await client.callTool({ name, arguments: {} });
+    return {
+      isError: result.isError,
+      text: (result.content as Array<{ text?: string }>)
+        .map((c) => c.text ?? "")
+        .join(""),
+    };
+  };
+
+  test("a call at the listed price is paid", async () => {
+    const before = received.meta;
+    const result = await call("meta_tool");
+    assert.equal(result.isError, undefined, result.text);
+    assert.equal(received.meta, before + 1);
+  });
+
+  test("a quote above the listed price is refused, nothing paid", async () => {
+    const before = { ...received };
+    const result = await call("pointer_tool");
+    assert.equal(result.isError, true);
+    assert.match(
+      result.text,
+      /127\.0\.0\.1:\d+ is listed in the directory, and the server asks \$0\.001 for "pointer_tool", more than its listed price of \$0\.0005/,
+    );
+    assert.deepEqual(received, before);
+  });
+
+  test("a tool the listing does not price is not paid for", async () => {
+    const before = { ...received };
+    const result = await call("solana_tool");
+    assert.equal(result.isError, true);
+    assert.match(result.text, /has no listed price in the directory/);
+    assert.deepEqual(received, before);
+  });
+});
+
 describe("directory mode: one proxy for every listed server", () => {
   let client: Client;
 
