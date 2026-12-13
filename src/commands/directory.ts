@@ -5,7 +5,9 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
+import type { PaymentRequirements } from "@x402/fetch";
 import { z } from "zod";
+import type { AcceptedAsset } from "../chains/chains.js";
 import {
   DIRECTORY_URL,
   DirectorySource,
@@ -125,7 +127,7 @@ export async function runDirectory(
   const source = new DirectorySource(
     options.url ? checkDirectoryUrl(options.url) : DIRECTORY_URL,
   );
-  const { cfg, signers, balances, ledger, payees } = await openWallet();
+  const { cfg, signers, balances, ledger, payees, guard } = await openWallet();
   const walletChains = cfg.accepted.map((asset) => asset.key);
   const usd = (value: number) => formatUsd(toAtomic(value));
 
@@ -156,6 +158,13 @@ export async function runDirectory(
       return `the server asks ${formatUsd(amount)} for "${scope.tool}", more than its listed price of ${formatUsd(scope.listedAtomic)}`;
     }
     return undefined;
+  }
+
+  /** The checks every payment address gets (see PayeeGuard). */
+  function payeeCheck(listing: Listing) {
+    const origin = new URL(listing.baseUrl).origin;
+    return (requirement: PaymentRequirements, asset: AcceptedAsset) =>
+      guard.check(requirement, asset, { server: listing.name, origin });
   }
 
   type Connection = {
@@ -210,6 +219,7 @@ export async function runDirectory(
           log,
           session,
           quoteCheck,
+          payeeCheck: payeeCheck(listing),
         }),
         maxPerCallUsdt: cfg.maxPerCallUsdt,
         log,

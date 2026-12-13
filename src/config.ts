@@ -87,6 +87,16 @@ export function getPayeesPath(): string {
   return join(getConfigDir(), "payees.json");
 }
 
+/** What sellers' /.well-known/x402 files said, kept for a day. */
+export function getSellerWalletsPath(): string {
+  return join(getConfigDir(), "seller-wallets.json");
+}
+
+/** On-chain answers about payment addresses (frozen, sanctioned), for a day. */
+export function getPayeeChecksPath(): string {
+  return join(getConfigDir(), "payee-checks.json");
+}
+
 export function loadConfig(): UserConfig {
   const path = getConfigPath();
   if (!existsSync(path)) {

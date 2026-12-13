@@ -1,0 +1,623 @@
+{
+  "x402Version": 2,
+  "provider": "text",
+  "displayName": "text",
+  "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+  "network": "eip155:8453",
+  "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+  "openapi": "https://seller-d.example/path",
+  "mcp": "https://seller-d.example/path",
+  "endpoints": [
+    {
+      "url": "https://seller-d.example/path",
+      "route": "text",
+      "method": "GET",
+      "name": "text",
+      "description": "text",
+      "tags": ["text", "text", "text"],
+      "price": "text",
+      "amount": "50000",
+      "maxAmountRequired": "50000",
+      "network": "eip155:8453",
+      "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+      "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "50000",
+          "maxAmountRequired": "50000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        }
+      ]
+    },
+    {
+      "url": "https://seller-d.example/path",
+      "route": "text",
+      "method": "GET",
+      "name": "text",
+      "description": "text",
+      "tags": ["text", "text", "text"],
+      "price": "text",
+      "amount": "20000",
+      "maxAmountRequired": "20000",
+      "network": "eip155:8453",
+      "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+      "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "20000",
+          "maxAmountRequired": "20000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        }
+      ]
+    },
+    {
+      "url": "https://seller-d.example/path",
+      "route": "text",
+      "method": "GET",
+      "name": "text",
+      "description": "text",
+      "tags": ["text", "text", "text"],
+      "price": "text",
+      "amount": "30000",
+      "maxAmountRequired": "30000",
+      "network": "eip155:8453",
+      "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+      "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "30000",
+          "maxAmountRequired": "30000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        }
+      ]
+    },
+    {
+      "url": "https://seller-d.example/path",
+      "route": "text",
+      "method": "GET",
+      "name": "text",
+      "description": "text",
+      "tags": ["text", "text", "text"],
+      "price": "text",
+      "amount": "10000",
+      "maxAmountRequired": "10000",
+      "network": "eip155:8453",
+      "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+      "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "10000",
+          "maxAmountRequired": "10000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        }
+      ]
+    },
+    {
+      "url": "https://seller-d.example/path",
+      "route": "text",
+      "method": "GET",
+      "name": "text",
+      "description": "text",
+      "tags": ["text", "text", "text"],
+      "price": "text",
+      "amount": "20000",
+      "maxAmountRequired": "20000",
+      "network": "eip155:8453",
+      "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+      "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "20000",
+          "maxAmountRequired": "20000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        }
+      ]
+    }
+  ],
+  "accepts": [
+    {
+      "scheme": "exact",
+      "network": "eip155:8453",
+      "amount": "20000",
+      "maxAmountRequired": "20000",
+      "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+      "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+      "maxTimeoutSeconds": 300,
+      "extra": {
+        "name": "text",
+        "version": "2"
+      }
+    }
+  ],
+  "resources": [
+    {
+      "url": "https://seller-d.example/path",
+      "route": "text",
+      "method": "GET",
+      "name": "text",
+      "description": "text",
+      "tags": ["text", "text", "text"],
+      "price": "text",
+      "amount": "50000",
+      "maxAmountRequired": "50000",
+      "network": "eip155:8453",
+      "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+      "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "50000",
+          "maxAmountRequired": "50000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        }
+      ]
+    },
+    {
+      "url": "https://seller-d.example/path",
+      "route": "text",
+      "method": "GET",
+      "name": "text",
+      "description": "text",
+      "tags": ["text", "text", "text"],
+      "price": "text",
+      "amount": "20000",
+      "maxAmountRequired": "20000",
+      "network": "eip155:8453",
+      "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+      "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "20000",
+          "maxAmountRequired": "20000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        }
+      ]
+    },
+    {
+      "url": "https://seller-d.example/path",
+      "route": "text",
+      "method": "GET",
+      "name": "text",
+      "description": "text",
+      "tags": ["text", "text", "text"],
+      "price": "text",
+      "amount": "30000",
+      "maxAmountRequired": "30000",
+      "network": "eip155:8453",
+      "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+      "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "30000",
+          "maxAmountRequired": "30000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        }
+      ]
+    },
+    {
+      "url": "https://seller-d.example/path",
+      "route": "text",
+      "method": "GET",
+      "name": "text",
+      "description": "text",
+      "tags": ["text", "text", "text"],
+      "price": "text",
+      "amount": "10000",
+      "maxAmountRequired": "10000",
+      "network": "eip155:8453",
+      "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+      "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "10000",
+          "maxAmountRequired": "10000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        }
+      ]
+    },
+    {
+      "url": "https://seller-d.example/path",
+      "route": "text",
+      "method": "GET",
+      "name": "text",
+      "description": "text",
+      "tags": ["text", "text", "text"],
+      "price": "text",
+      "amount": "20000",
+      "maxAmountRequired": "20000",
+      "network": "eip155:8453",
+      "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+      "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "20000",
+          "maxAmountRequired": "20000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        }
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "url": "https://seller-d.example/path",
+      "route": "text",
+      "method": "GET",
+      "name": "text",
+      "description": "text",
+      "tags": ["text", "text", "text"],
+      "price": "text",
+      "amount": "50000",
+      "network": "eip155:8453",
+      "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+      "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "50000",
+          "maxAmountRequired": "50000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        }
+      ]
+    },
+    {
+      "url": "https://seller-d.example/path",
+      "route": "text",
+      "method": "GET",
+      "name": "text",
+      "description": "text",
+      "tags": ["text", "text", "text"],
+      "price": "text",
+      "amount": "20000",
+      "network": "eip155:8453",
+      "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+      "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "20000",
+          "maxAmountRequired": "20000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        }
+      ]
+    },
+    {
+      "url": "https://seller-d.example/path",
+      "route": "text",
+      "method": "GET",
+      "name": "text",
+      "description": "text",
+      "tags": ["text", "text", "text"],
+      "price": "text",
+      "amount": "30000",
+      "network": "eip155:8453",
+      "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+      "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "30000",
+          "maxAmountRequired": "30000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        }
+      ]
+    },
+    {
+      "url": "https://seller-d.example/path",
+      "route": "text",
+      "method": "GET",
+      "name": "text",
+      "description": "text",
+      "tags": ["text", "text", "text"],
+      "price": "text",
+      "amount": "10000",
+      "network": "eip155:8453",
+      "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+      "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "10000",
+          "maxAmountRequired": "10000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        }
+      ]
+    },
+    {
+      "url": "https://seller-d.example/path",
+      "route": "text",
+      "method": "GET",
+      "name": "text",
+      "description": "text",
+      "tags": ["text", "text", "text"],
+      "price": "text",
+      "amount": "20000",
+      "network": "eip155:8453",
+      "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+      "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "20000",
+          "maxAmountRequired": "20000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        }
+      ]
+    }
+  ],
+  "items": [
+    {
+      "resource": {
+        "url": "https://seller-d.example/path",
+        "routeTemplate": "text",
+        "description": "text",
+        "mimeType": "application/json",
+        "serviceName": "text",
+        "tags": ["text", "text", "text"]
+      },
+      "type": "http",
+      "identity": {
+        "id": "text",
+        "price": "text",
+        "billingBasis": "text",
+        "supportedRails": ["text"]
+      },
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "50000",
+          "maxAmountRequired": "50000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        }
+      ]
+    },
+    {
+      "resource": {
+        "url": "https://seller-d.example/path",
+        "routeTemplate": "text",
+        "description": "text",
+        "mimeType": "application/json",
+        "serviceName": "text",
+        "tags": ["text", "text", "text"]
+      },
+      "type": "http",
+      "identity": {
+        "id": "text",
+        "price": "text",
+        "billingBasis": "text",
+        "supportedRails": ["text"]
+      },
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "20000",
+          "maxAmountRequired": "20000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        }
+      ]
+    },
+    {
+      "resource": {
+        "url": "https://seller-d.example/path",
+        "routeTemplate": "text",
+        "description": "text",
+        "mimeType": "application/json",
+        "serviceName": "text",
+        "tags": ["text", "text", "text"]
+      },
+      "type": "http",
+      "identity": {
+        "id": "text",
+        "price": "text",
+        "billingBasis": "text",
+        "supportedRails": ["text"]
+      },
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "30000",
+          "maxAmountRequired": "30000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        }
+      ]
+    },
+    {
+      "resource": {
+        "url": "https://seller-d.example/path",
+        "routeTemplate": "text",
+        "description": "text",
+        "mimeType": "application/json",
+        "serviceName": "text",
+        "tags": ["text", "text", "text"]
+      },
+      "type": "http",
+      "identity": {
+        "id": "text",
+        "price": "text",
+        "billingBasis": "text",
+        "supportedRails": ["text"]
+      },
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "10000",
+          "maxAmountRequired": "10000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        }
+      ]
+    },
+    {
+      "resource": {
+        "url": "https://seller-d.example/path",
+        "routeTemplate": "text",
+        "description": "text",
+        "mimeType": "application/json",
+        "serviceName": "text",
+        "tags": ["text", "text", "text"]
+      },
+      "type": "http",
+      "identity": {
+        "id": "text",
+        "price": "text",
+        "billingBasis": "text",
+        "supportedRails": ["text"]
+      },
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "20000",
+          "maxAmountRequired": "20000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0x3dd71d7e69f7beb391319c6e39e4a04c624f69fb",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -57,7 +57,7 @@ function client(
   extra: Partial<
     Pick<
       PaymentClientOptions,
-      "session" | "quoteCheck" | "payees" | "payee" | "server"
+      "session" | "quoteCheck" | "payeeCheck" | "payees" | "payee" | "server"
     >
   > = {},
 ) {
@@ -368,6 +368,42 @@ describe("a changed payment address", () => {
       payees.changedFrom("a.example", SOLANA_MAINNET, SOL_PAYEE.toLowerCase()),
       [SOL_PAYEE],
     );
+  });
+});
+
+describe("the payment address check", () => {
+  test("a refused address is never signed or reserved", async () => {
+    const asked: string[] = [];
+    const c = client({}, true, [], {
+      payeeCheck: async (requirement, asset) => {
+        asked.push(`${String(requirement.payTo)} ${asset.label}`);
+        return "the address is frozen";
+      },
+    });
+    await assert.rejects(
+      pay(c, base(0.01)),
+      /Refused: the address is frozen\. Nothing was paid\./,
+    );
+    assert.deepEqual(asked, [`${EVM_PAYEE} USDC on Base`]);
+    assert.equal(signatures, 0);
+    assert.equal(ledger.spentToday(), 0n);
+  });
+
+  test("an allowed address is paid, after the listed-price check", async () => {
+    const order: string[] = [];
+    const c = client({}, true, [], {
+      quoteCheck: async () => {
+        order.push("price");
+        return undefined;
+      },
+      payeeCheck: async () => {
+        order.push("payee");
+        return undefined;
+      },
+    });
+    await pay(c, base(0.01));
+    assert.deepEqual(order, ["price", "payee"]);
+    assert.equal(signatures, 1);
   });
 
   test("a payee book is written under the shared lock", async () => {

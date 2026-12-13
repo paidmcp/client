@@ -183,7 +183,8 @@ export async function runCall(
 
   const toolArguments = parseToolArguments(argumentsJson);
   const host = new URL(baseUrl).host;
-  const { cfg, signers, balances, ledger, payees } = await openWallet();
+  const { cfg, signers, balances, ledger, payees, guard } = await openWallet();
+  const origin = new URL(baseUrl).origin;
   const session: SessionBudget = { reservedAtomic: 0n };
 
   const paymentClient = createPaymentClient({
@@ -197,6 +198,8 @@ export async function runCall(
     payees,
     log,
     session,
+    payeeCheck: (requirement, asset) =>
+      guard.check(requirement, asset, { server: host, origin }),
   });
   const upstream = await reaching(
     baseUrl,

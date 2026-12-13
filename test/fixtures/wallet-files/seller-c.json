@@ -1,0 +1,87 @@
+{
+  "x402Version": 2,
+  "kind": "resource-server",
+  "name": "text",
+  "description": "text",
+  "url": "https://seller-c.example/path",
+  "facilitator": "https://seller-c.example/path",
+  "endpoints": [
+    {
+      "id": "text",
+      "name": "text",
+      "description": "text",
+      "price": 0.5,
+      "category": "text",
+      "url": "https://seller-c.example/path"
+    },
+    {
+      "id": "text",
+      "name": "text",
+      "description": "text",
+      "price": 0.5,
+      "category": "text",
+      "url": "https://seller-c.example/path"
+    },
+    {
+      "id": "text",
+      "name": "text",
+      "description": "text",
+      "price": 0.5,
+      "category": "text",
+      "url": "https://seller-c.example/path"
+    }
+  ],
+  "endpointsUrl": "https://seller-c.example/path",
+  "endpointsCount": 83,
+  "resources": [
+    {
+      "url": "https://seller-c.example/path",
+      "method": "GET",
+      "description": "text"
+    },
+    {
+      "url": "https://seller-c.example/path",
+      "method": "GET",
+      "description": "text"
+    },
+    {
+      "url": "https://seller-c.example/path",
+      "method": "GET",
+      "description": "text"
+    }
+  ],
+  "openapi": "https://seller-c.example/path",
+  "openapiUrl": "https://seller-c.example/path",
+  "docs": "https://seller-c.example/path",
+  "register": "text",
+  "stats": "https://seller-c.example/path",
+  "probe": "https://seller-c.example/path",
+  "agentReady": "https://seller-c.example/path",
+  "generated_at": "text",
+  "extra": {
+    "tag": "text"
+  },
+  "updated": "text",
+  "extensions": {
+    "settlement": {
+      "payTo": "0xe65facaf98914257c98a6f4a521999c72657dd51",
+      "networks": [
+        {
+          "network": "eip155:8453",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "facilitator": "https://seller-c.example/path"
+        },
+        {
+          "network": "eip155:8453",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "facilitator": "https://seller-c.example/path"
+        }
+      ],
+      "fee": "text",
+      "access": {
+        "type": "pay-per-call",
+        "trial": "text"
+      }
+    }
+  }
+}

@@ -1,0 +1,385 @@
+{
+  "spec": "text",
+  "version": 1,
+  "name": "text",
+  "mode": "live",
+  "base_url": "https://seller-b.example/path",
+  "payment": {
+    "protocol": "text",
+    "x402_version": 2,
+    "network": "eip155:8453",
+    "asset": "USDC",
+    "real_payments": true
+  },
+  "settlement": "text",
+  "refund_policy": "text",
+  "discovery": {
+    "catalog": "https://seller-b.example/path",
+    "find": "https://seller-b.example/path",
+    "openapi": "https://seller-b.example/path",
+    "llms": "https://seller-b.example/path",
+    "llms_full": "https://seller-b.example/path",
+    "agent_card": "https://seller-b.example/path",
+    "a2a": "https://seller-b.example/path",
+    "manifest": "https://seller-b.example/path",
+    "storefront": "https://seller-b.example/path"
+  },
+  "resources": [
+    {
+      "slug": "text",
+      "version": 1,
+      "title": "text",
+      "summary": "text",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "description": "text",
+            "example": "text",
+            "maxLength": 120,
+            "minLength": 2,
+            "type": "string"
+          }
+        },
+        "required": ["text"],
+        "type": "object"
+      },
+      "price_usd_cents": 0,
+      "price_range_usd_cents": [0, 0],
+      "sample": {
+        "note": "text",
+        "url": "https://seller-b.example/path"
+      },
+      "rails": [],
+      "delivery": "text",
+      "resource": "https://seller-b.example/path",
+      "url": "https://seller-b.example/path",
+      "method": "POST",
+      "description": "text"
+    },
+    {
+      "slug": "text",
+      "version": 2,
+      "title": "text",
+      "summary": "text",
+      "input_schema": {
+        "properties": {
+          "cve_id": {
+            "description": "text",
+            "example": "text",
+            "maxLength": 20,
+            "minLength": 13,
+            "type": "string"
+          }
+        },
+        "required": ["text"],
+        "type": "object"
+      },
+      "price_usd_cents": 1,
+      "price_range_usd_cents": [1, 1],
+      "sample": {
+        "attribution": ["text"],
+        "cve_id": "text",
+        "found": true,
+        "label": "text",
+        "limits": ["text", "text"],
+        "source_count": 1,
+        "sources": [
+          {
+            "fetched_at": "text",
+            "source": "text",
+            "source_url": "https://seller-b.example/path",
+            "terms_url": "https://seller-b.example/path"
+          }
+        ]
+      },
+      "rails": ["text"],
+      "delivery": "text",
+      "resource": "https://seller-b.example/path",
+      "url": "https://seller-b.example/path",
+      "method": "POST",
+      "description": "text",
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "amount": "10000",
+          "payTo": "0xf4529243082d99b193cb05b55e07f46399facd10",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        }
+      ]
+    },
+    {
+      "slug": "text",
+      "version": 3,
+      "title": "text",
+      "summary": "text",
+      "input_schema": {
+        "properties": {
+          "format": {
+            "description": "text",
+            "example": "text",
+            "maxLength": 20,
+            "minLength": 1,
+            "type": "string"
+          },
+          "lockfile": {
+            "description": "text",
+            "example": "text",
+            "maxLength": 524288,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["text", "text"],
+        "type": "object"
+      },
+      "price_usd_cents": 100,
+      "price_range_usd_cents": [50, 100],
+      "sample": {
+        "attribution": ["text", "text", "text"],
+        "fix_order": [
+          {
+            "action": "text",
+            "advisories": [
+              {
+                "also_listed_as": [],
+                "cve_ids": [],
+                "exploited_in_wild": false,
+                "fixed_in": [],
+                "id": "text",
+                "kev": false,
+                "malware": true,
+                "public_exploit": [],
+                "severity": "text",
+                "summary": "text",
+                "url": "https://seller-b.example/path"
+              }
+            ],
+            "ecosystem": "text",
+            "installed": "text",
+            "name": "text",
+            "note": "text",
+            "rank": 1,
+            "why": "text"
+          },
+          {
+            "action": "text",
+            "advisories": [
+              {
+                "also_listed_as": [],
+                "cve_ids": ["text"],
+                "exploited_in_wild": true,
+                "fixed_in": ["text"],
+                "id": "text",
+                "kev": true,
+                "malware": false,
+                "public_exploit": ["text"],
+                "severity": "text",
+                "summary": "text",
+                "url": "https://seller-b.example/path"
+              }
+            ],
+            "ecosystem": "text",
+            "installed": "text",
+            "name": "text",
+            "needs_review": [],
+            "no_fix": [],
+            "rank": 2,
+            "steps": [
+              {
+                "clears": ["text"],
+                "upgrade_to": "text"
+              }
+            ],
+            "why": "text"
+          },
+          {
+            "action": "text",
+            "advisories": [
+              {
+                "also_listed_as": [],
+                "cve_ids": ["text"],
+                "exploited_in_wild": false,
+                "fixed_in": ["text", "text"],
+                "id": "text",
+                "kev": false,
+                "malware": false,
+                "public_exploit": [],
+                "severity": "text",
+                "summary": "text",
+                "url": "https://seller-b.example/path"
+              },
+              {
+                "also_listed_as": [],
+                "cve_ids": ["text"],
+                "exploited_in_wild": false,
+                "fixed_in": ["text"],
+                "id": "text",
+                "kev": false,
+                "malware": false,
+                "public_exploit": [],
+                "severity": "text",
+                "summary": "text",
+                "url": "https://seller-b.example/path"
+              },
+              {
+                "also_listed_as": [],
+                "cve_ids": [],
+                "exploited_in_wild": false,
+                "fixed_in": [],
+                "id": "text",
+                "kev": false,
+                "malware": false,
+                "public_exploit": [],
+                "severity": "text",
+                "summary": "text",
+                "url": "https://seller-b.example/path"
+              }
+            ],
+            "ecosystem": "text",
+            "installed": "text",
+            "name": "text",
+            "needs_review": [],
+            "no_fix": ["text"],
+            "rank": 3,
+            "steps": [
+              {
+                "clears": ["text", "text"],
+                "upgrade_to": "text"
+              }
+            ],
+            "why": "text"
+          }
+        ],
+        "label": "text",
+        "limits": ["text", "text", "text"],
+        "not_checked": [],
+        "skipped_lockfile_entries": {
+          "listed": ["text"],
+          "more": 0
+        },
+        "summary": {
+          "advisories": 6,
+          "affected": 4,
+          "clean": 1,
+          "not_checked": 0,
+          "packages": 5,
+          "skipped_lockfile_entries": 1
+        }
+      },
+      "rails": ["text"],
+      "delivery": "text",
+      "resource": "https://seller-b.example/path",
+      "url": "https://seller-b.example/path",
+      "method": "POST",
+      "description": "text",
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "amount": "1000000",
+          "payTo": "0xf4529243082d99b193cb05b55e07f46399facd10",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        }
+      ]
+    },
+    {
+      "slug": "text",
+      "version": 1,
+      "title": "text",
+      "summary": "text",
+      "input_schema": {
+        "example": {
+          "address": "0x8f5a8895b4cf75e31a19169cb7fc923a5fa75143",
+          "known_addresses": [
+            "0xd83475ee82e61ff5d8c5914a4d95927eccf5dc25",
+            "0x1111111111111111111111111111111111111111"
+          ]
+        },
+        "properties": {
+          "address": {
+            "description": "text",
+            "example": "0x8f5a8895b4cf75e31a19169cb7fc923a5fa75143",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "known_addresses": {
+            "description": "text",
+            "example": [
+              "0xd83475ee82e61ff5d8c5914a4d95927eccf5dc25",
+              "0x1111111111111111111111111111111111111111"
+            ],
+            "items": {
+              "description": "text",
+              "example": "0xd83475ee82e61ff5d8c5914a4d95927eccf5dc25",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 0,
+            "type": "array"
+          }
+        },
+        "required": ["text"],
+        "type": "object"
+      },
+      "price_usd_cents": 1,
+      "price_range_usd_cents": [1, 1],
+      "sample": {
+        "address": "0x8f5a8895b4cf75e31a19169cb7fc923a5fa75143",
+        "checksum": "text",
+        "checksum_address": "0x8f5a8895b4cf75e31a19169cb7fc923a5fa75143",
+        "findings": [
+          {
+            "action": "text",
+            "known_address": "0xd83475ee82e61ff5d8c5914a4d95927eccf5dc25",
+            "known_index": 0,
+            "message": "text",
+            "rule_id": "text",
+            "shared_prefix": 4,
+            "shared_suffix": 4
+          }
+        ],
+        "known_checked": 2,
+        "limits": ["text", "text", "text"],
+        "output_sha256": "text",
+        "ruleset_version": "text",
+        "verdict": "text"
+      },
+      "rails": ["text"],
+      "delivery": "text",
+      "resource": "https://seller-b.example/path",
+      "url": "https://seller-b.example/path",
+      "method": "POST",
+      "description": "text",
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "amount": "10000",
+          "payTo": "0xf4529243082d99b193cb05b55e07f46399facd10",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        }
+      ]
+    }
+  ],
+  "x402Version": 2
+}
