@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { withFileLock } from "./lock.js";
 
 /** Per server (its host), per network: the addresses it has been paid at. */
 type PayeeFile = {
@@ -37,17 +38,25 @@ export class PayeeBook {
     return known.includes(wanted) ? undefined : known;
   }
 
-  /** Records that this server was paid at this address. */
+  /**
+   * Records that this server was paid at this address. The file is read and
+   * written under the same lock as the spend ledger, so two processes that
+   * pay at once cannot drop each other's addresses.
+   */
   remember(server: string, network: string, address: string): void {
-    const file = this.read();
-    const networks = (file.servers[server] ??= {});
-    const known = (networks[network] ??= []);
     const wanted = normalize(network, address);
-    if (known.includes(wanted)) return;
-    networks[network] = [...known, wanted].slice(-MAX_ADDRESSES);
-    const tmp = `${this.path}.${process.pid}.tmp`;
-    writeFileSync(tmp, JSON.stringify(file, null, 2), { mode: 0o600 });
-    renameSync(tmp, this.path);
+    // Most payments go to a known address: no need to wait for the lock.
+    if (this.read().servers[server]?.[network]?.includes(wanted)) return;
+    withFileLock(this.path, "payee file", () => {
+      const file = this.read();
+      const networks = (file.servers[server] ??= {});
+      const known = (networks[network] ??= []);
+      if (known.includes(wanted)) return;
+      networks[network] = [...known, wanted].slice(-MAX_ADDRESSES);
+      const tmp = `${this.path}.${process.pid}.tmp`;
+      writeFileSync(tmp, JSON.stringify(file, null, 2), { mode: 0o600 });
+      renameSync(tmp, this.path);
+    });
   }
 
   private read(): PayeeFile {
