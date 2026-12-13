@@ -2,7 +2,14 @@
 // tests drive the real x402 client with a stub signer and try to make it
 // pay more than the user allowed.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { spawn } from "node:child_process";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, test } from "node:test";
@@ -50,7 +57,7 @@ function client(
   extra: Partial<
     Pick<
       PaymentClientOptions,
-      "session" | "quoteCheck" | "payees" | "payee" | "server"
+      "session" | "quoteCheck" | "payeeCheck" | "payees" | "payee" | "server"
     >
   > = {},
 ) {
@@ -361,5 +368,61 @@ describe("a changed payment address", () => {
       payees.changedFrom("a.example", SOLANA_MAINNET, SOL_PAYEE.toLowerCase()),
       [SOL_PAYEE],
     );
+  });
+});
+
+describe("the payment address check", () => {
+  test("a refused address is never signed or reserved", async () => {
+    const asked: string[] = [];
+    const c = client({}, true, [], {
+      payeeCheck: async (requirement, asset) => {
+        asked.push(`${String(requirement.payTo)} ${asset.label}`);
+        return "the address is frozen";
+      },
+    });
+    await assert.rejects(
+      pay(c, base(0.01)),
+      /Refused: the address is frozen\. Nothing was paid\./,
+    );
+    assert.deepEqual(asked, [`${EVM_PAYEE} USDC on Base`]);
+    assert.equal(signatures, 0);
+    assert.equal(ledger.spentToday(), 0n);
+  });
+
+  test("an allowed address is paid, after the listed-price check", async () => {
+    const order: string[] = [];
+    const c = client({}, true, [], {
+      quoteCheck: async () => {
+        order.push("price");
+        return undefined;
+      },
+      payeeCheck: async () => {
+        order.push("payee");
+        return undefined;
+      },
+    });
+    await pay(c, base(0.01));
+    assert.deepEqual(order, ["price", "payee"]);
+    assert.equal(signatures, 1);
+  });
+
+  test("a payee book is written under the shared lock", async () => {
+    const path = join(dir, "payees.json");
+    const lock = `${path}.lock`;
+    writeFileSync(lock, "");
+    // Another process holds the lock for a moment, then lets go.
+    const holder = spawn(process.execPath, [
+      "-e",
+      `setTimeout(() => require("node:fs").unlinkSync(${JSON.stringify(lock)}), 300)`,
+    ]);
+    const started = Date.now();
+    new PayeeBook(path).remember("a.example", BASE_NETWORK_MAINNET, EVM_PAYEE);
+    assert.ok(Date.now() - started >= 250, "did not wait for the lock");
+    await new Promise((done) => holder.on("exit", done));
+    assert.deepEqual(
+      JSON.parse(readFileSync(path, "utf8")).servers["a.example"],
+      { [BASE_NETWORK_MAINNET]: [EVM_PAYEE.toLowerCase()] },
+    );
+    assert.equal(existsSync(lock), false);
   });
 });

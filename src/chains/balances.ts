@@ -11,12 +11,18 @@ const RPC_TIMEOUT_MS = 8_000;
 /** The wallet's address on each kind of chain. */
 export type WalletAddresses = { evm: string; svm?: string };
 
-async function rpc<T>(url: string, method: string, params: unknown[]) {
+/** One JSON-RPC call to a chain's RPC; throws on any error. */
+export async function jsonRpc<T>(
+  url: string,
+  method: string,
+  params: unknown[],
+  timeoutMs = RPC_TIMEOUT_MS,
+): Promise<T> {
   const response = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-    signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok) throw new Error(`${method}: HTTP ${response.status}`);
   const body = (await response.json()) as {
@@ -35,7 +41,7 @@ export async function evmTokenBalance(
 ): Promise<bigint> {
   if (!/^0x[0-9a-fA-F]{40}$/.test(owner)) throw new Error("Invalid owner");
   const data = `0x70a08231${owner.slice(2).toLowerCase().padStart(64, "0")}`;
-  const result = await rpc<string>(rpcUrl, "eth_call", [
+  const result = await jsonRpc<string>(rpcUrl, "eth_call", [
     { to: token, data },
     "latest",
   ]);
@@ -74,7 +80,7 @@ export async function solanaTokenBalance(
   owner: string,
 ): Promise<bigint> {
   const ata = await associatedTokenAccount(owner, mint);
-  const result = await rpc<{
+  const result = await jsonRpc<{
     value: null | {
       data?: {
         parsed?: {

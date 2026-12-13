@@ -25,7 +25,11 @@ src/
   commands/         one file per CLI command (init, wallet, doctor, connect, run)
   chains/           supported chains and tokens, keys, balances
   payments/         payment policy, the x402 payment client, caps ledger,
-                    approvals, in-band payment detection, refusal reasons
+                    approvals, in-band payment detection, refusal reasons,
+                    payment address checks (sanctions, frozen, wallet file)
+  data/             the bundled sanctions list (generated, do not edit)
+scripts/
+  update-sanctions.ts  regenerates src/data from the Treasury's SDN list
 test/
   <module>.test.ts  unit tests, one file per module
   e2e.test.ts       the real CLI against a fake paid MCP server
@@ -43,11 +47,14 @@ Every payment goes through `src/payments/client.ts`. A change to what the client
 
 ## Releasing (maintainers)
 
-Releases are automatic. To ship a new version, add its notes to `CHANGELOG.md`, bump `version` in `package.json` and merge to `main`:
+Releases are automatic. To ship a new version, refresh the bundled sanctions list, add its notes to `CHANGELOG.md`, bump `version` in `package.json` and merge to `main`:
 
 ```bash
+npm run update-sanctions
 npm version minor --no-git-tag-version
 ```
+
+`update-sanctions` downloads the US Treasury's current SDN list and rewrites `src/data/sanctioned-addresses.json`; commit it when it changed. It stops with an error, and leaves the file alone, when the list cannot be downloaded or has no EVM addresses.
 
 The `Release` workflow then runs the checks, publishes to npm with provenance, and creates the `vX.Y.Z` tag and GitHub Release on that commit. Versions with a suffix (`1.2.0-beta.1`) are published under the npm `next` tag and marked as pre-releases.
 

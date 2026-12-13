@@ -78,6 +78,23 @@ export function isValidSolanaPayment(payment: unknown): boolean {
   );
 }
 
+/** An EVM address the fake token contract reports as blacklisted. */
+export const FROZEN_EVM_PAYEE = "0x7a3b5C9d1E2f4a6B8c0D2e4F6a8B0c2D4e6F8a0b";
+
+/**
+ * eth_call: balanceOf answers a large balance; the blocklist and sanctions
+ * views (isBlacklisted, isBlocked, isSanctioned) answer true only for
+ * FROZEN_EVM_PAYEE.
+ */
+function ethCall(params: unknown[]): string {
+  const [{ data }] = params as [{ data: string }];
+  const word = (value: bigint) => `0x${value.toString(16).padStart(64, "0")}`;
+  if (data.startsWith("0x70a08231")) return word(10n ** 12n);
+  const frozen = ["0xfe575a87", "0xfbac3951"].includes(data.slice(0, 10));
+  const subject = `0x${data.slice(-40)}`;
+  return word(frozen && subject === FROZEN_EVM_PAYEE.toLowerCase() ? 1n : 0n);
+}
+
 /** Solana getAccountInfo: the USDC mint, or the wallet's token account. */
 function solanaAccount(params: unknown[]) {
   const [account, options] = params as [string, { encoding?: string }];
@@ -99,6 +116,7 @@ function solanaAccount(params: unknown[]) {
             info: {
               mint: USDC_DEVNET,
               owner: SOL_WALLET,
+              state: "initialized",
               tokenAmount: { amount: "5000000", decimals: 6 },
             },
           },
@@ -142,7 +160,7 @@ export async function startFakeRpc(): Promise<{
         m.method === "eth_chainId"
           ? "0x14a34"
           : m.method === "eth_call"
-            ? `0x${(10n ** 12n).toString(16).padStart(64, "0")}`
+            ? ethCall(m.params ?? [])
             : m.method === "getAccountInfo"
               ? solanaAccount(m.params ?? [])
               : m.method === "getLatestBlockhash"

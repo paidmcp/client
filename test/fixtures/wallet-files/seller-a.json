@@ -1,0 +1,1377 @@
+{
+  "version": 1,
+  "resources": [
+    "https://seller-a.example/path",
+    "https://seller-a.example/path",
+    "https://seller-a.example/path"
+  ],
+  "endpoints": [
+    {
+      "url": "https://seller-a.example/path",
+      "method": "GET",
+      "price_usdc": "text",
+      "amount": "50000",
+      "description": "text",
+      "resource": {
+        "url": "https://seller-a.example/path",
+        "description": "text",
+        "mimeType": "application/json",
+        "serviceName": "text",
+        "tags": ["text", "text", "text"],
+        "iconUrl": "https://seller-a.example/path"
+      },
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "50000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0xefd4f0792073172299cfa9c3a4a47854ec95ba0a",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        },
+        {
+          "scheme": "exact",
+          "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+          "amount": "50000",
+          "asset": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "payTo": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "feePayer": "text"
+          }
+        }
+      ],
+      "extensions": {
+        "bazaar": {
+          "info": {
+            "input": {
+              "type": "http",
+              "method": "GET",
+              "queryParams": {
+                "url": "https://seller-a.example/path"
+              }
+            },
+            "output": {
+              "type": "json",
+              "example": {
+                "ok": true,
+                "url": "https://seller-a.example/path",
+                "final_url": "https://seller-a.example/path",
+                "http_status": 200,
+                "latency_ms": 180,
+                "https": true,
+                "reachable": true,
+                "title": "text",
+                "meta_description": "",
+                "og": {
+                  "title": "",
+                  "description": "",
+                  "image": ""
+                },
+                "checks": {
+                  "llms_txt": {
+                    "status": 404,
+                    "ok": false
+                  },
+                  "openapi_json": {
+                    "status": 404,
+                    "ok": false
+                  },
+                  "agent_card": {
+                    "status": 404,
+                    "ok": false
+                  },
+                  "well_known_x402": {
+                    "status": 404,
+                    "ok": false
+                  },
+                  "robots_txt": {
+                    "status": 404,
+                    "ok": false
+                  }
+                },
+                "readiness_score": 35,
+                "gaps": ["text", "text", "text"],
+                "audited_at": "text",
+                "tx_signature": "text",
+                "seller": {
+                  "about": "text",
+                  "spotlight": {
+                    "price_usdc": "text",
+                    "url": "https://seller-a.example/path",
+                    "method": "POST",
+                    "body": ["text", "text", "text"]
+                  },
+                  "mcp": "https://seller-a.example/path",
+                  "openapi": "https://seller-a.example/path",
+                  "agent_card": "https://seller-a.example/path"
+                }
+              }
+            }
+          },
+          "schema": {
+            "$schema": "https://seller-a.example/path",
+            "type": "object",
+            "properties": {
+              "input": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "https://seller-a.example/path"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": ["text", "text", "text"]
+                  },
+                  "queryParams": {
+                    "type": "object",
+                    "properties": {
+                      "url": {
+                        "type": "string",
+                        "description": "text"
+                      },
+                      "ref": {
+                        "type": "string",
+                        "description": "text"
+                      }
+                    },
+                    "required": []
+                  }
+                },
+                "required": ["text", "text"],
+                "additionalProperties": false
+              },
+              "output": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  },
+                  "example": {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "type": "boolean"
+                      },
+                      "url": {
+                        "type": "string"
+                      },
+                      "final_url": {
+                        "type": "string"
+                      },
+                      "http_status": {
+                        "type": ["integer", "null"]
+                      },
+                      "latency_ms": {
+                        "type": "integer"
+                      },
+                      "https": {
+                        "type": "boolean"
+                      },
+                      "reachable": {
+                        "type": "boolean"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "meta_description": {
+                        "type": "string"
+                      },
+                      "og": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "image": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "checks": {
+                        "type": "object",
+                        "properties": {
+                          "llms_txt": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": ["integer", "null"]
+                              },
+                              "ok": {
+                                "type": "boolean"
+                              },
+                              "error": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "openapi_json": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": ["integer", "null"]
+                              },
+                              "ok": {
+                                "type": "boolean"
+                              },
+                              "error": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "agent_card": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": ["integer", "null"]
+                              },
+                              "ok": {
+                                "type": "boolean"
+                              },
+                              "error": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "well_known_x402": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": ["integer", "null"]
+                              },
+                              "ok": {
+                                "type": "boolean"
+                              },
+                              "error": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "robots_txt": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": ["integer", "null"]
+                              },
+                              "ok": {
+                                "type": "boolean"
+                              },
+                              "error": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "readiness_score": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      "gaps": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "audited_at": {
+                        "type": "string",
+                        "format": "text"
+                      },
+                      "tx_signature": {
+                        "type": "string"
+                      },
+                      "seller": {
+                        "type": "object",
+                        "properties": {
+                          "about": {
+                            "type": "string"
+                          },
+                          "spotlight": {
+                            "type": "object"
+                          },
+                          "mcp": {
+                            "type": "string"
+                          },
+                          "openapi": {
+                            "type": "string"
+                          },
+                          "agent_card": {
+                            "type": "string"
+                          },
+                          "ref": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "required": ["text"]
+              }
+            },
+            "required": ["text"]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "text"
+              },
+              "ref": {
+                "type": "string",
+                "description": "text"
+              }
+            },
+            "required": []
+          },
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean"
+              },
+              "url": {
+                "type": "string"
+              },
+              "final_url": {
+                "type": "string"
+              },
+              "http_status": {
+                "type": ["integer", "null"]
+              },
+              "latency_ms": {
+                "type": "integer"
+              },
+              "https": {
+                "type": "boolean"
+              },
+              "reachable": {
+                "type": "boolean"
+              },
+              "title": {
+                "type": "string"
+              },
+              "meta_description": {
+                "type": "string"
+              },
+              "og": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "image": {
+                    "type": "string"
+                  }
+                }
+              },
+              "checks": {
+                "type": "object",
+                "properties": {
+                  "llms_txt": {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": ["integer", "null"]
+                      },
+                      "ok": {
+                        "type": "boolean"
+                      },
+                      "error": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "openapi_json": {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": ["integer", "null"]
+                      },
+                      "ok": {
+                        "type": "boolean"
+                      },
+                      "error": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "agent_card": {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": ["integer", "null"]
+                      },
+                      "ok": {
+                        "type": "boolean"
+                      },
+                      "error": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "well_known_x402": {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": ["integer", "null"]
+                      },
+                      "ok": {
+                        "type": "boolean"
+                      },
+                      "error": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "robots_txt": {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": ["integer", "null"]
+                      },
+                      "ok": {
+                        "type": "boolean"
+                      },
+                      "error": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              },
+              "readiness_score": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "gaps": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "audited_at": {
+                "type": "string",
+                "format": "text"
+              },
+              "tx_signature": {
+                "type": "string"
+              },
+              "seller": {
+                "type": "object",
+                "properties": {
+                  "about": {
+                    "type": "string"
+                  },
+                  "spotlight": {
+                    "type": "object"
+                  },
+                  "mcp": {
+                    "type": "string"
+                  },
+                  "openapi": {
+                    "type": "string"
+                  },
+                  "agent_card": {
+                    "type": "string"
+                  },
+                  "ref": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "url": "https://seller-a.example/path",
+      "method": "GET",
+      "price_usdc": "text",
+      "amount": "1000000",
+      "description": "text",
+      "resource": {
+        "url": "https://seller-a.example/path",
+        "description": "text",
+        "mimeType": "application/json",
+        "serviceName": "text",
+        "tags": ["text", "text", "text"],
+        "iconUrl": "https://seller-a.example/path"
+      },
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "1000000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0xefd4f0792073172299cfa9c3a4a47854ec95ba0a",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        },
+        {
+          "scheme": "exact",
+          "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+          "amount": "1000000",
+          "asset": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "payTo": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "feePayer": "text"
+          }
+        }
+      ],
+      "extensions": {
+        "bazaar": {
+          "info": {
+            "input": {
+              "type": "http",
+              "method": "GET",
+              "queryParams": {
+                "domain": "text"
+              }
+            },
+            "output": {
+              "type": "json",
+              "example": {
+                "ok": true,
+                "submission_id": "text",
+                "status": "text",
+                "queue": "text",
+                "queued_at": "text",
+                "status_url": "https://seller-a.example/path",
+                "domain": "text",
+                "report_url": "https://seller-a.example/path",
+                "grade": {
+                  "score": 57,
+                  "grade": "text",
+                  "verdict": "text",
+                  "checked_at": "text",
+                  "checks": [
+                    {
+                      "id": "text",
+                      "label": "text",
+                      "status": "text",
+                      "points": 0,
+                      "max": 10,
+                      "detail": "text"
+                    }
+                  ]
+                },
+                "attestation": {
+                  "jws": "text",
+                  "agent_ready": false,
+                  "expires_at": "text",
+                  "verify": "https://seller-a.example/path",
+                  "keys": "https://seller-a.example/path"
+                },
+                "what_you_got": ["text", "text", "text"],
+                "not_included": ["text", "text"],
+                "tx_signature": "text",
+                "discovery": {
+                  "mcp": "https://seller-a.example/path",
+                  "openapi": "https://seller-a.example/path",
+                  "x402": "https://seller-a.example/path",
+                  "agent_card": "https://seller-a.example/path",
+                  "llms_txt": "https://seller-a.example/path",
+                  "skill": "https://seller-a.example/path",
+                  "docs": "https://seller-a.example/path"
+                }
+              }
+            }
+          },
+          "schema": {
+            "$schema": "https://seller-a.example/path",
+            "type": "object",
+            "properties": {
+              "input": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "https://seller-a.example/path"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": ["text", "text", "text"]
+                  },
+                  "queryParams": {
+                    "type": "object",
+                    "properties": {
+                      "domain": {
+                        "type": "string",
+                        "description": "text"
+                      },
+                      "url": {
+                        "type": "string",
+                        "description": "text"
+                      },
+                      "ref": {
+                        "type": "string",
+                        "description": "text"
+                      }
+                    },
+                    "required": ["text"]
+                  }
+                },
+                "required": ["text", "text"],
+                "additionalProperties": false
+              },
+              "output": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  },
+                  "example": {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "type": "boolean"
+                      },
+                      "submission_id": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      },
+                      "queue": {
+                        "type": "string"
+                      },
+                      "queued_at": {
+                        "type": "string",
+                        "format": "text"
+                      },
+                      "status_url": {
+                        "type": "string"
+                      },
+                      "domain": {
+                        "type": "string"
+                      },
+                      "report_url": {
+                        "type": "string"
+                      },
+                      "grade": {
+                        "type": "object",
+                        "properties": {
+                          "score": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
+                          "grade": {
+                            "type": "string"
+                          },
+                          "verdict": {
+                            "type": "string"
+                          },
+                          "checked_at": {
+                            "type": "string"
+                          },
+                          "checks": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          }
+                        }
+                      },
+                      "attestation": {
+                        "type": "object",
+                        "properties": {
+                          "jws": {
+                            "type": "string"
+                          },
+                          "agent_ready": {
+                            "type": "boolean"
+                          },
+                          "expires_at": {
+                            "type": "string"
+                          },
+                          "verify": {
+                            "type": "string"
+                          },
+                          "keys": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "what_you_got": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "not_included": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "tx_signature": {
+                        "type": "string"
+                      },
+                      "discovery": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                },
+                "required": ["text"]
+              }
+            },
+            "required": ["text"]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "domain": {
+                "type": "string",
+                "description": "text"
+              },
+              "url": {
+                "type": "string",
+                "description": "text"
+              },
+              "ref": {
+                "type": "string",
+                "description": "text"
+              }
+            },
+            "required": ["text"]
+          },
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean"
+              },
+              "submission_id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "queue": {
+                "type": "string"
+              },
+              "queued_at": {
+                "type": "string",
+                "format": "text"
+              },
+              "status_url": {
+                "type": "string"
+              },
+              "domain": {
+                "type": "string"
+              },
+              "report_url": {
+                "type": "string"
+              },
+              "grade": {
+                "type": "object",
+                "properties": {
+                  "score": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "grade": {
+                    "type": "string"
+                  },
+                  "verdict": {
+                    "type": "string"
+                  },
+                  "checked_at": {
+                    "type": "string"
+                  },
+                  "checks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              },
+              "attestation": {
+                "type": "object",
+                "properties": {
+                  "jws": {
+                    "type": "string"
+                  },
+                  "agent_ready": {
+                    "type": "boolean"
+                  },
+                  "expires_at": {
+                    "type": "string"
+                  },
+                  "verify": {
+                    "type": "string"
+                  },
+                  "keys": {
+                    "type": "string"
+                  }
+                }
+              },
+              "what_you_got": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "not_included": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "tx_signature": {
+                "type": "string"
+              },
+              "discovery": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "url": "https://seller-a.example/path",
+      "method": "POST",
+      "price_usdc": "text",
+      "amount": "3000000",
+      "description": "text",
+      "resource": {
+        "url": "https://seller-a.example/path",
+        "description": "text",
+        "mimeType": "application/json",
+        "serviceName": "text",
+        "tags": ["text", "text", "text"],
+        "iconUrl": "https://seller-a.example/path"
+      },
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "3000000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0xefd4f0792073172299cfa9c3a4a47854ec95ba0a",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        },
+        {
+          "scheme": "exact",
+          "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+          "amount": "3000000",
+          "asset": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "payTo": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "feePayer": "text"
+          }
+        }
+      ],
+      "extensions": {
+        "bazaar": {
+          "info": {
+            "input": {
+              "type": "http",
+              "method": "POST",
+              "bodyType": "text",
+              "body": {
+                "domains": ["text", "text"]
+              }
+            },
+            "output": {
+              "type": "json",
+              "example": {
+                "ok": true,
+                "billed": true,
+                "price_usdc": "text",
+                "requested": 2,
+                "graded": 2,
+                "failed": 0,
+                "results": [
+                  {
+                    "domain": "text",
+                    "ok": true,
+                    "cached": true,
+                    "score": 57,
+                    "grade": "text",
+                    "verdict": "text",
+                    "checked_at": "text",
+                    "expires_at": "text",
+                    "report_url": "https://seller-a.example/path",
+                    "attestation": {
+                      "jws": "text",
+                      "agent_ready": false,
+                      "expires_at": "text",
+                      "verify": "https://seller-a.example/path",
+                      "keys": "https://seller-a.example/path"
+                    }
+                  },
+                  {
+                    "domain": "text",
+                    "ok": true,
+                    "cached": false,
+                    "score": 98,
+                    "grade": "text",
+                    "verdict": "text",
+                    "checked_at": "text",
+                    "expires_at": "text",
+                    "report_url": "https://seller-a.example/path",
+                    "attestation": {
+                      "jws": "text",
+                      "agent_ready": true,
+                      "expires_at": "text",
+                      "verify": "https://seller-a.example/path",
+                      "keys": "https://seller-a.example/path"
+                    }
+                  }
+                ],
+                "what_you_got": ["text", "text", "text"],
+                "not_included": ["text", "text"],
+                "tx_signature": "text",
+                "discovery": {
+                  "mcp": "https://seller-a.example/path",
+                  "openapi": "https://seller-a.example/path",
+                  "x402": "https://seller-a.example/path",
+                  "agent_card": "https://seller-a.example/path",
+                  "llms_txt": "https://seller-a.example/path",
+                  "skill": "https://seller-a.example/path",
+                  "docs": "https://seller-a.example/path"
+                }
+              }
+            }
+          },
+          "schema": {
+            "$schema": "https://seller-a.example/path",
+            "type": "object",
+            "properties": {
+              "input": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "https://seller-a.example/path"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": ["text", "text", "text"]
+                  },
+                  "bodyType": {
+                    "type": "string",
+                    "enum": ["text", "text", "text"]
+                  },
+                  "body": {
+                    "properties": {
+                      "domains": {
+                        "type": "array",
+                        "maxItems": 50,
+                        "items": {
+                          "type": "string",
+                          "maxLength": 300
+                        },
+                        "description": "text"
+                      },
+                      "urls": {
+                        "type": "array",
+                        "maxItems": 50,
+                        "items": {
+                          "type": "string",
+                          "maxLength": 300
+                        },
+                        "description": "text"
+                      }
+                    },
+                    "required": ["text"]
+                  }
+                },
+                "required": ["text", "text", "text"],
+                "additionalProperties": false
+              },
+              "output": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  },
+                  "example": {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "type": "boolean"
+                      },
+                      "billed": {
+                        "type": "boolean"
+                      },
+                      "price_usdc": {
+                        "type": "string"
+                      },
+                      "requested": {
+                        "type": "integer"
+                      },
+                      "graded": {
+                        "type": "integer"
+                      },
+                      "failed": {
+                        "type": "integer"
+                      },
+                      "results": {
+                        "type": "array",
+                        "items": {
+                          "type": "object"
+                        }
+                      },
+                      "what_you_got": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "not_included": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "tx_signature": {
+                        "type": "string"
+                      },
+                      "discovery": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                },
+                "required": ["text"]
+              }
+            },
+            "required": ["text"]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "domains": {
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                "description": "text"
+              },
+              "urls": {
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                "description": "text"
+              }
+            },
+            "required": ["text"]
+          },
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean"
+              },
+              "billed": {
+                "type": "boolean"
+              },
+              "price_usdc": {
+                "type": "string"
+              },
+              "requested": {
+                "type": "integer"
+              },
+              "graded": {
+                "type": "integer"
+              },
+              "failed": {
+                "type": "integer"
+              },
+              "results": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "what_you_got": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "not_included": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "tx_signature": {
+                "type": "string"
+              },
+              "discovery": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "url": "https://seller-a.example/path",
+      "method": "GET",
+      "price_usdc": "text",
+      "amount": "2000",
+      "description": "text",
+      "resource": {
+        "url": "https://seller-a.example/path",
+        "description": "text",
+        "mimeType": "application/json",
+        "serviceName": "text",
+        "tags": ["text", "text", "text"],
+        "iconUrl": "https://seller-a.example/path"
+      },
+      "accepts": [
+        {
+          "scheme": "exact",
+          "network": "eip155:8453",
+          "amount": "2000",
+          "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+          "payTo": "0xefd4f0792073172299cfa9c3a4a47854ec95ba0a",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "name": "text",
+            "version": "2"
+          }
+        },
+        {
+          "scheme": "exact",
+          "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+          "amount": "2000",
+          "asset": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "payTo": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+          "maxTimeoutSeconds": 300,
+          "extra": {
+            "feePayer": "text"
+          }
+        }
+      ],
+      "extensions": {
+        "bazaar": {
+          "info": {
+            "input": {
+              "type": "http",
+              "method": "GET",
+              "queryParams": {
+                "url": "https://seller-a.example/path"
+              }
+            },
+            "output": {
+              "type": "json",
+              "example": {
+                "ok": true,
+                "url": "https://seller-a.example/path",
+                "method": "GET",
+                "verdict": "text",
+                "x402": {
+                  "version": 2,
+                  "terms_from": "text",
+                  "accepts": [
+                    {
+                      "network": "eip155:8453",
+                      "asset": "0x475b71b49a76c63e5900933444141e3738073593",
+                      "payTo": "0x1111111111111111111111111111111111111111",
+                      "amount_atomic": "text",
+                      "price_usdc": 0.01,
+                      "scheme": "exact",
+                      "testnet": false,
+                      "ok": ["text"],
+                      "issues": []
+                    }
+                  ]
+                },
+                "issues": [],
+                "seller_discovery": {
+                  "url": "https://seller-a.example/path",
+                  "found": true,
+                  "lists_this_endpoint": true,
+                  "pay_to_matches": [
+                    {
+                      "network": "eip155:8453",
+                      "payTo": "0x1111111111111111111111111111111111111111",
+                      "published": true
+                    }
+                  ]
+                },
+                "seller_readiness": {
+                  "domain": "text",
+                  "grade": "text",
+                  "score": 79
+                },
+                "tx_signature": "text"
+              }
+            }
+          },
+          "schema": {
+            "$schema": "https://seller-a.example/path",
+            "type": "object",
+            "properties": {
+              "input": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "https://seller-a.example/path"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": ["text", "text", "text"]
+                  },
+                  "queryParams": {
+                    "type": "object",
+                    "properties": {
+                      "url": {
+                        "type": "string",
+                        "description": "text"
+                      }
+                    },
+                    "required": ["text"]
+                  }
+                },
+                "required": ["text", "text"],
+                "additionalProperties": false
+              },
+              "output": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  },
+                  "example": {
+                    "type": "object",
+                    "properties": {
+                      "ok": {
+                        "type": "boolean"
+                      },
+                      "url": {
+                        "type": "string"
+                      },
+                      "method": {
+                        "type": "string"
+                      },
+                      "verdict": {
+                        "type": "string",
+                        "enum": ["text", "text", "text"]
+                      },
+                      "x402": {
+                        "type": "object"
+                      },
+                      "issues": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "seller_discovery": {
+                        "type": "object"
+                      },
+                      "seller_readiness": {
+                        "type": "object"
+                      },
+                      "tx_signature": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "required": ["text"]
+              }
+            },
+            "required": ["text"]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "text"
+              }
+            },
+            "required": ["text"]
+          },
+          "outputSchema": {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean"
+              },
+              "url": {
+                "type": "string"
+              },
+              "method": {
+                "type": "string"
+              },
+              "verdict": {
+                "type": "string",
+                "enum": ["text", "text", "text"]
+              },
+              "x402": {
+                "type": "object"
+              },
+              "issues": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "seller_discovery": {
+                "type": "object"
+              },
+              "seller_readiness": {
+                "type": "object"
+              },
+              "tx_signature": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "facilitator": "https://seller-a.example/path",
+  "skill": "https://seller-a.example/path",
+  "llms_txt": "https://seller-a.example/path",
+  "openapi": "https://seller-a.example/path",
+  "mcp": "https://seller-a.example/path",
+  "agent_card": "https://seller-a.example/path",
+  "docs": "https://seller-a.example/path",
+  "instructions": "text"
+}

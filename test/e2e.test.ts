@@ -29,6 +29,7 @@ import {
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import {
+  FROZEN_EVM_PAYEE,
   SOLANA_DEVNET,
   isValidSolanaPayment,
   solanaRequirement,
@@ -37,7 +38,11 @@ import {
 import { SEED } from "./helpers/fixtures.js";
 
 const USDC_SEPOLIA = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
-const PAY_TO = "0x2222222222222222222222222222222222222222";
+const PAY_TO = "0x2f0e3a6b1c9d4e5f7a8b9c0d1e2f3a4b5c6d7e8f";
+/** On the bundled OFAC SDN list. */
+const SANCTIONED_PAY_TO = "0x098B716B8Aaf21512996dC57EB0615e2383E2f96";
+/** Not in the server's own wallet file. */
+const ROTATED_PAY_TO = "0x5c4D3e2F1a0B9c8D7e6F5a4B3c2D1e0F9a8B7c6D";
 
 const requirement = {
   scheme: "exact",
@@ -56,7 +61,13 @@ const challenge = (tool: string) => ({
 });
 
 /** Payments the fake server received, by channel. */
-const received = { meta: 0, pointer: 0, http: 0, solana: 0 };
+const received = { meta: 0, pointer: 0, http: 0, solana: 0, payee: 0 };
+/** Tools that ask to be paid at an address the client must refuse. */
+const PAYEE_TOOLS: Record<string, string> = {
+  sanctioned_tool: SANCTIONED_PAY_TO,
+  frozen_tool: FROZEN_EVM_PAYEE,
+  rotated_tool: ROTATED_PAY_TO,
+};
 /** GET /mcp (the event stream) requests, and how many came with a payment. */
 const eventStream = { requests: 0, paid: 0 };
 let baseUrl = "";
@@ -72,7 +83,7 @@ function isValidPayment(payment: unknown): boolean {
   return (
     p?.accepted?.amount === requirement.amount &&
     p?.payload?.authorization?.value === requirement.amount &&
-    p?.payload?.authorization?.to === PAY_TO &&
+    p?.payload?.authorization?.to?.toLowerCase() === PAY_TO &&
     /^0x[0-9a-f]{130}$/i.test(p?.payload?.signature ?? "")
   );
 }
@@ -91,6 +102,7 @@ function paidMcpServer(): Server {
     "pointer_rejects",
     "http_rejects",
     "solana_tool",
+    ...Object.keys(PAYEE_TOOLS),
   ];
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: tools.map((name) => ({
@@ -123,6 +135,18 @@ function paidMcpServer(): Server {
         isError: true,
         structuredContent: challenge(name),
         content: text(challenge(name)),
+      };
+    }
+    if (Object.hasOwn(PAYEE_TOOLS, name)) {
+      if (payment) received.payee += 1;
+      const required = {
+        ...challenge(name),
+        accepts: [{ ...requirement, payTo: PAYEE_TOOLS[name] }],
+      };
+      return {
+        isError: true,
+        structuredContent: required,
+        content: text(required),
       };
     }
     if (name === "solana_tool") {
@@ -294,6 +318,33 @@ before(async () => {
         Buffer.from(JSON.stringify(required)).toString("base64"),
       );
       res.end(JSON.stringify({ x402Version: 2, accepts: required.accepts }));
+      return;
+    }
+    if (req.url === "/.well-known/x402") {
+      // The seller's own wallet file: names PAY_TO (and an example
+      // placeholder, which never counts) for Base Sepolia.
+      res.setHeader("content-type", "application/json");
+      res.end(
+        JSON.stringify({
+          x402Version: 2,
+          resources: [
+            {
+              resource: `${baseUrl}/paid/data`,
+              accepts: [{ ...requirement, network: "base-sepolia" }],
+            },
+          ],
+          docs: {
+            example: {
+              accepts: [
+                {
+                  ...requirement,
+                  payTo: "0x1111111111111111111111111111111111111111",
+                },
+              ],
+            },
+          },
+        }),
+      );
       return;
     }
     if (req.url === "/directory.json") {
@@ -506,6 +557,67 @@ describe("paying in-band x402 requests through the proxy", () => {
     assert.ok(eventStream.requests > 0, "the event stream was not requested");
     // ...and the proxy did not pay for it.
     assert.equal(eventStream.paid, 0);
+  });
+});
+
+describe("run: a listed server gets the directory's limits", () => {
+  let client: Client;
+
+  before(async () => {
+    client = new Client({ name: "e2e", version: "0" }, { capabilities: {} });
+    await client.connect(
+      new StdioClientTransport({
+        command: process.execPath,
+        args: [
+          "--import",
+          "tsx",
+          resolve(import.meta.dirname, "../src/cli.ts"),
+          "run",
+          baseUrl,
+          "--directory-url",
+          `${baseUrl}/directory.json`,
+        ],
+        env: { PATH: process.env.PATH ?? "", HOME: home },
+        stderr: "ignore",
+      }),
+    );
+  });
+  after(() => client.close());
+
+  const call = async (name: string) => {
+    const result = await client.callTool({ name, arguments: {} });
+    return {
+      isError: result.isError,
+      text: (result.content as Array<{ text?: string }>)
+        .map((c) => c.text ?? "")
+        .join(""),
+    };
+  };
+
+  test("a call at the listed price is paid", async () => {
+    const before = received.meta;
+    const result = await call("meta_tool");
+    assert.equal(result.isError, undefined, result.text);
+    assert.equal(received.meta, before + 1);
+  });
+
+  test("a quote above the listed price is refused, nothing paid", async () => {
+    const before = { ...received };
+    const result = await call("pointer_tool");
+    assert.equal(result.isError, true);
+    assert.match(
+      result.text,
+      /127\.0\.0\.1:\d+ is listed in the directory, and the server asks \$0\.001 for "pointer_tool", more than its listed price of \$0\.0005/,
+    );
+    assert.deepEqual(received, before);
+  });
+
+  test("a tool the listing does not price is not paid for", async () => {
+    const before = { ...received };
+    const result = await call("solana_tool");
+    assert.equal(result.isError, true);
+    assert.match(result.text, /has no listed price in the directory/);
+    assert.deepEqual(received, before);
   });
 });
 
@@ -784,6 +896,42 @@ describe("call: one paid tool call from the terminal", () => {
     } finally {
       rmSync(capped, { recursive: true, force: true });
     }
+  });
+
+  test("a sanctioned, a frozen or an unlisted payment address is refused", async () => {
+    const before = { ...received };
+    const cases: Array<[string, RegExp]> = [
+      [
+        "sanctioned_tool",
+        /Refused: 0x098B716B8Aaf21512996dC57EB0615e2383E2f96 is on the US Treasury OFAC sanctions list \(SDN entry \d+, list of \d{4}-\d{2}-\d{2}\)/,
+      ],
+      [
+        "frozen_tool",
+        /Refused: 0x7a3b5C9d1E2f4a6B8c0D2e4F6a8B0c2D4e6F8a0b is frozen by the issuer of USDC on Base Sepolia/,
+      ],
+      [
+        "rotated_tool",
+        /Refused: 127\.0\.0\.1:\d+ asks to be paid at 0x5c4D3e2F1a0B9c8D7e6F5a4B3c2D1e0F9a8B7c6D on USDC on Base Sepolia, but its own wallet file \(http:\/\/127\.0\.0\.1:\d+\/\.well-known\/x402\) lists only 0x2f0e3a6b1c9d4e5f7a8b9c0d1e2f3a4b5c6d7e8f there/,
+      ],
+    ];
+    for (const [tool, reason] of cases) {
+      const result = await cli([baseUrl, tool]);
+      assert.equal(result.code, 1, tool);
+      assert.match(result.stderr, reason);
+      assert.match(result.stderr, /nothing was paid for this call/);
+    }
+    assert.deepEqual(received, before);
+    // What the server's file and the chain said is kept for a day.
+    const cache = (name: string) =>
+      JSON.parse(readFileSync(join(home, ".paidmcp", name), "utf8"));
+    assert.ok(
+      Object.keys(cache("seller-wallets.json").entries).includes(baseUrl),
+    );
+    assert.ok(
+      Object.keys(cache("payee-checks.json").entries).some((key) =>
+        key.includes(FROZEN_EVM_PAYEE.toLowerCase()),
+      ),
+    );
   });
 
   test("a payment that needs approval is refused when there is no terminal", async () => {

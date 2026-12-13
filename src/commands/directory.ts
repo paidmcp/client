@@ -5,13 +5,17 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
+import type { PaymentRequirements } from "@x402/fetch";
 import { z } from "zod";
+import type { AcceptedAsset } from "../chains/chains.js";
 import {
   DIRECTORY_URL,
   DirectorySource,
   type Listing,
   capOutcome,
   checkDirectoryUrl,
+  listedPayeeRefusal,
+  listedPriceRefusal,
   payableChains,
   searchTools,
 } from "../directory/listings.js";
@@ -125,7 +129,7 @@ export async function runDirectory(
   const source = new DirectorySource(
     options.url ? checkDirectoryUrl(options.url) : DIRECTORY_URL,
   );
-  const { cfg, signers, balances, ledger, payees } = await openWallet();
+  const { cfg, signers, balances, ledger, payees, guard } = await openWallet();
   const walletChains = cfg.accepted.map((asset) => asset.key);
   const usd = (value: number) => formatUsd(toAtomic(value));
 
@@ -149,13 +153,32 @@ export async function runDirectory(
   function quoteCheck(amount: bigint): string | undefined {
     const scope = callScope.getStore();
     if (!scope) return "this payment does not belong to a listed tool call";
-    if (scope.listedAtomic === undefined) {
-      return `"${scope.tool}" has no listed price in the directory, so nothing is paid for it`;
-    }
-    if (amount > scope.listedAtomic) {
-      return `the server asks ${formatUsd(amount)} for "${scope.tool}", more than its listed price of ${formatUsd(scope.listedAtomic)}`;
-    }
-    return undefined;
+    return listedPriceRefusal(scope.tool, scope.listedAtomic, amount);
+  }
+
+  /**
+   * Only to the listed wallet, when the listing names one for the chain,
+   * as the directory lists it now (a connection outlives a refresh).
+   */
+  function payeeCheck(connected: Listing) {
+    const origin = new URL(connected.baseUrl).origin;
+    return async (requirement: PaymentRequirements, asset: AcceptedAsset) => {
+      const listing =
+        (await source.find(connected.id).catch(() => undefined)) ?? connected;
+      return (
+        listedPayeeRefusal(
+          listing,
+          requirement.network,
+          String(requirement.payTo),
+          asset.label,
+        ) ??
+        guard.check(requirement, asset, {
+          server: listing.name,
+          origin,
+          listedPayTo: listing.payTo,
+        })
+      );
+    };
   }
 
   type Connection = {
@@ -210,6 +233,7 @@ export async function runDirectory(
           log,
           session,
           quoteCheck,
+          payeeCheck: payeeCheck(listing),
         }),
         maxPerCallUsdt: cfg.maxPerCallUsdt,
         log,

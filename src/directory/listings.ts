@@ -1,6 +1,13 @@
 import { z } from "zod";
-import { CHAIN_KEYS, type ChainKey } from "../chains/chains.js";
+import {
+  CHAIN_KEYS,
+  type ChainKey,
+  isPayeeAddress,
+  listedChainNetwork,
+  sameAddress,
+} from "../chains/chains.js";
 import { isLocalHost, normalizeEndpoint } from "../endpoint.js";
+import { formatUsd } from "../money.js";
 
 /** The public directory of paid MCP servers. */
 export const DIRECTORY_URL = "https://paidmcp.dev/directory.json";
@@ -27,13 +34,43 @@ const ListingSchema = z.object({
   chains: z.array(z.string()).default([]),
   tools: z.array(ToolSchema).min(1),
   tags: z.array(z.string()).default([]),
+  /** The server's payment address per chain: { "base": "0x..." }. */
+  payTo: z.unknown().optional(),
 });
 
 export type ListedTool = z.infer<typeof ToolSchema>;
-export type Listing = Omit<z.infer<typeof ListingSchema>, "endpoint"> & {
+export type Listing = Omit<
+  z.infer<typeof ListingSchema>,
+  "endpoint" | "payTo"
+> & {
   /** The endpoint's base URL, checked: https, or http on localhost. */
   baseUrl: string;
+  /**
+   * The listed payment address per network (CAIP-2 id, mainnet), when the
+   * listing gives one. A payment on that network must go to that address.
+   */
+  payTo?: Record<string, string>;
 };
+
+/**
+ * A listing's `payTo` ({ "<chain id>": "<address>" }) keyed by the network
+ * it is paid on. Chains this client does not pay on, and addresses that are
+ * not valid for their chain, are left out: a listing without a usable entry
+ * behaves as one without payTo.
+ */
+function listedPayees(value: unknown): Record<string, string> | undefined {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  const payees: Record<string, string> = {};
+  for (const [chain, address] of Object.entries(value)) {
+    const network = listedChainNetwork(chain);
+    if (network && typeof address === "string") {
+      if (isPayeeAddress(network, address)) payees[network] = address;
+    }
+  }
+  return Object.keys(payees).length > 0 ? payees : undefined;
+}
 
 /**
  * The listings in a directory.json. An entry that is malformed, or whose
@@ -46,9 +83,14 @@ export function parseDirectory(json: unknown): Listing[] {
   for (const entry of entries) {
     const parsed = ListingSchema.safeParse(entry);
     if (!parsed.success || seen.has(parsed.data.id)) continue;
-    const { endpoint, ...listing } = parsed.data;
+    const { endpoint, payTo, ...listing } = parsed.data;
     try {
-      listings.push({ ...listing, baseUrl: normalizeEndpoint(endpoint) });
+      const payees = listedPayees(payTo);
+      listings.push({
+        ...listing,
+        baseUrl: normalizeEndpoint(endpoint),
+        ...(payees ? { payTo: payees } : {}),
+      });
       seen.add(listing.id);
     } catch {
       // not an endpoint this client will connect to
@@ -117,6 +159,54 @@ export class DirectorySource {
   async find(id: string): Promise<Listing | undefined> {
     return (await this.listings()).find((listing) => listing.id === id);
   }
+}
+
+/**
+ * The listing of the server at `baseUrl` (as normalizeEndpoint returns it),
+ * if it is listed.
+ */
+export function listingAt(
+  listings: readonly Listing[],
+  baseUrl: string,
+): Listing | undefined {
+  return listings.find((listing) => listing.baseUrl === baseUrl);
+}
+
+/**
+ * Why a payment is refused under the listed price, or undefined to allow
+ * it: a tool with no listed price is never paid for, and a quote above the
+ * listed price is refused.
+ */
+export function listedPriceRefusal(
+  tool: string,
+  listedAtomic: bigint | undefined,
+  amountAtomic: bigint,
+): string | undefined {
+  if (listedAtomic === undefined) {
+    return `"${tool}" has no listed price in the directory, so nothing is paid for it`;
+  }
+  if (amountAtomic > listedAtomic) {
+    return `the server asks ${formatUsd(amountAtomic)} for "${tool}", more than its listed price of ${formatUsd(listedAtomic)}`;
+  }
+  return undefined;
+}
+
+/**
+ * Why a payment is refused under the listed payment address, or undefined
+ * to allow it. A listing with no address for the payment's network sets no
+ * limit.
+ */
+export function listedPayeeRefusal(
+  listing: Pick<Listing, "name" | "payTo">,
+  network: string,
+  payTo: string,
+  chain: string,
+): string | undefined {
+  const listed = listing.payTo?.[network];
+  if (listed === undefined || sameAddress(network, listed, payTo)) {
+    return undefined;
+  }
+  return `${listing.name} asks to be paid at ${payTo} on ${chain}, but its directory listing gives ${listed} as its wallet there`;
 }
 
 /** What the wallet's caps do with a price. */

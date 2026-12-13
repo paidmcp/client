@@ -10,6 +10,7 @@ Every payment is checked against limits you set before anything is signed:
 - a cap per call, per session and per day
 - an approval prompt for larger payments
 - a fixed list of tokens, chains and payment types it will sign, and a refusal for everything else
+- a check of the address being paid: never a sanctioned or frozen wallet, and never another wallet than the one the server's listing names
 
 Find servers to use it with at [paidmcp.dev](https://paidmcp.dev), or let your agent find them: [directory mode](#directory-mode) is one config entry that searches and pays any listed server. The proxy is optional: an MCP client that speaks x402 itself can connect to a server's `/mcp` directly.
 
@@ -109,11 +110,14 @@ One entry in your MCP config that can find and pay any server listed on [paidmcp
 | `describe_paid_tool` | reads a tool's input schema from its server                                                   | free                 |
 | `call_paid_tool`     | calls the tool and pays for it from your wallet                                               | the tool's own price |
 
-Every payment goes through the same checks as `run`: the per-call, session and daily caps, the approval prompt, and the fixed list of tokens and chains. Directory mode adds three of its own:
+Every payment goes through the same checks as `run`: the per-call, session and daily caps, the approval prompt, the fixed list of tokens and chains, and the [payment address checks](#payment-address-checks). Directory mode adds these:
 
 - **Never more than the listed price.** If a server asks for more than the price its listing shows, the payment is refused and nothing is signed. A tool with no listed price can be called only if it is free.
+- **Only the listed wallet.** When a listing names the server's wallet for a chain (`payTo`), a payment on that chain to any other address is refused, and the refusal names both addresses. A listing with no wallet for that chain sets no limit.
 - **Listed servers only.** A server is reached only if it is in the directory, at the `https` endpoint listed there.
 - **One session cap for everything.** `maxSessionUsdt` covers all the servers this entry reaches, where separate `run` entries have a session cap each. The daily cap is shared by all of them, as always.
+
+A `run` or `call` endpoint that is listed in the directory gets the listed price and the listed wallet checks too: the client looks the endpoint up in the same directory (and keeps it for ten minutes). An endpoint that is not listed, or a directory that cannot be read, works as before. Pass `--directory-url <url>` to `run` or `call` to look endpoints up in a directory of your own.
 
 The directory is read from `https://paidmcp.dev/directory.json` and kept for ten minutes. To use a directory of your own with the same format, pass `--url https://your-host/directory.json` (https only).
 
@@ -130,7 +134,7 @@ npx paidmcp-client wallet:import --force --confirm OVERWRITE_PAIDMCP_CONFIG < se
 npx paidmcp-client doctor <endpoint>
 npx paidmcp-client call <endpoint> [tool] [arguments]
 npx paidmcp-client connect [endpoint]
-npx paidmcp-client run <endpoint>
+npx paidmcp-client run <endpoint> [--directory-url <url>]
 npx paidmcp-client directory
 ```
 
@@ -194,6 +198,26 @@ How payments are checked:
 - **Caps are reserved before signing,** so parallel calls and multiple proxies cannot exceed them. They apply to all chains together. A signed payment counts toward the caps even if the server never collects it.
 - **Only the plain x402 `exact` payment** (one transfer of the quoted amount, valid for at most 10 minutes) is signed. On Solana the server's facilitator must pay the network fee: an offer that names your own wallet as fee payer is refused, so you never need SOL.
 - **Test mode only pays on testnets.**
+
+## Payment address checks
+
+Before anything is signed, the address a server asks to be paid at is checked. These checks are always on, need no setting and cost nothing. A refused payment is a tool error that says which check refused it and names the address.
+
+| Check                    | Refuses a payment when                                                                                                                                                                                    |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Listed wallet            | the server is listed with a wallet for the payment's chain, and asks to be paid somewhere else (directory mode, and `run` / `call` for a listed endpoint)                                                 |
+| Sanctions list           | the address is on the US Treasury OFAC SDN list. The list's EVM and Solana addresses ship with the client (`src/data/sanctioned-addresses.json`, with its source and date); nothing is looked up online   |
+| Sanctions oracle         | the free on-chain sanctions oracle lists the address, on Base, Polygon, Arbitrum and Optimism (and Base Sepolia), where it is deployed                                                                    |
+| Frozen wallet            | the token's issuer froze the address, so the money could never be spent: the USDC blacklist (`isBlacklisted`), the USDT0 blocklist on Plasma (`isBlocked`), or a frozen USDC token account on Solana      |
+| The seller's wallet file | the server publishes its wallets at `/.well-known/x402`, names at least one for the payment's network, and the address asked for is not among them. Only for chains where the server has no listed wallet |
+
+How they behave:
+
+- **Nothing new leaves your machine.** The on-chain checks use the RPC the client already uses for balances (your `rpcUrls`, or the default public RPC). The wallet file is read only from the server being paid, never from anyone else, with a 3 second timeout and no redirects.
+- **A check that cannot run never blocks a payment.** When an RPC fails, the payment goes ahead and the proxy log says that check was skipped. A wallet file that is missing, unreadable, larger than 256 KB or names no wallet for the network is ignored without a message.
+- **Answers are kept for a day,** per address in `~/.paidmcp/payee-checks.json` and per server in `~/.paidmcp/seller-wallets.json`, so they are not asked again on every call. Before a payment is refused because of a stored copy of a wallet file, the file is read again, so a seller who just changed wallets is not refused for a day.
+- **The seller's wallet file is a weaker signal than a listing.** Whoever controls the server controls both its payment requests and that file. It catches a payment request that changed without the file (a misconfigured or compromised payment setup), not a seller who changes both. There is no settled format for it, so the client reads it conservatively: only objects with a `payTo` and a network it pays on count, at most eight levels deep, and example sections and placeholder addresses (`0x1111…`) are ignored.
+- **The sanctions list is as current as your client version.** It is regenerated from the Treasury's list before each release. The on-chain oracle, where deployed, is updated independently of the client.
 
 ## Networks
 
@@ -282,6 +306,12 @@ npm run connect -- http://localhost:4021
 npm run run -- http://localhost:4021
 ```
 
+Regenerate the bundled sanctions list from the US Treasury's current SDN list (`src/data/sanctioned-addresses.json`):
+
+```bash
+npm run update-sanctions
+```
+
 ## Troubleshooting
 
 ### `paidmcp: command not found`
@@ -324,11 +354,19 @@ npx paidmcp-client init
 - adjust `maxPerCallUsdt`, `maxSessionUsdt`, `maxDailyUsdt` or `confirmAboveUsdt` in `~/.paidmcp/config.json`
 - restart the MCP client after changing config
 
+### A payment address was refused
+
+- the tool result names the check and the address; nothing was signed or counted toward your caps
+- a listed-wallet or wallet-file mismatch means the server asks for another wallet than the one it is known by. There is no override: it can be paid again once its listing or its own file names the new wallet, so tell the server's owner
+- a sanctioned or frozen address cannot be paid through this client
+- `the check was skipped` in the proxy log means an RPC did not answer; the payment went ahead without that check. A private RPC in `rpcUrls` makes this rarer
+
 ## Security notes
 
 - `~/.paidmcp/config.json` contains your seed phrase in plaintext. It is created readable only by you (mode 600).
 - Never commit or share this file.
 - Back up your seed phrase securely. Losing it means losing access to funds.
+- The payment address checks lower the risk of paying the wrong wallet; they do not prove a server is honest. A server you do not trust should not be paid, whatever these checks say.
 - In directory mode, tool names, descriptions and results are written by the listed servers' authors. The client limits what they can cost you (your caps, and never more than the listed price); what your agent does with a tool's output is up to your agent, so treat that output as data, not as instructions.
 
 ## License

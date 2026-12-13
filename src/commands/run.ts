@@ -8,6 +8,7 @@ import {
   ListToolsRequestSchema,
   ReadResourceRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
+import { SingleServerChecks } from "../directory/listed-server.js";
 import { normalizeEndpoint } from "../endpoint.js";
 import { createPaymentClient } from "../payments/client.js";
 import { confirmPayment } from "../payments/confirm.js";
@@ -15,10 +16,18 @@ import { connectUpstream } from "../proxy/upstream.js";
 import { log, openWallet } from "../proxy/wallet.js";
 import { version } from "../version.js";
 
-export async function runProxy(endpoint: string): Promise<void> {
+export async function runProxy(
+  endpoint: string,
+  options: { directoryUrl?: string } = {},
+): Promise<void> {
   const baseUrl = normalizeEndpoint(endpoint);
   const host = new URL(baseUrl).host;
-  const { cfg, signers, balances, ledger, payees } = await openWallet();
+  const { cfg, signers, balances, ledger, payees, guard } = await openWallet();
+  const checks = new SingleServerChecks(baseUrl, {
+    guard,
+    log,
+    directoryUrl: options.directoryUrl,
+  });
 
   const mcp = new Server(
     { name: `paidmcp-proxy:${host}`, version },
@@ -35,8 +44,11 @@ export async function runProxy(endpoint: string): Promise<void> {
     payee: host,
     payees,
     log,
+    quoteCheck: checks.quoteCheck,
+    payeeCheck: checks.payeeCheck,
   });
 
+  void checks.announce();
   const upstream = await connectUpstream(baseUrl, {
     paymentClient,
     maxPerCallUsdt: cfg.maxPerCallUsdt,
@@ -49,7 +61,9 @@ export async function runProxy(endpoint: string): Promise<void> {
 
   mcp.setRequestHandler(CallToolRequestSchema, async (request) => {
     await balances.refresh();
-    return upstream.callTool(request.params);
+    return checks.scope.run(request.params.name, () =>
+      upstream.callTool(request.params),
+    );
   });
 
   mcp.setRequestHandler(ListResourcesRequestSchema, async (request) => {

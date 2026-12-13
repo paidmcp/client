@@ -10,10 +10,22 @@ import {
   type Listing,
   capOutcome,
   checkDirectoryUrl,
+  listedPayeeRefusal,
+  listedPriceRefusal,
+  listingAt,
   parseDirectory,
   payableChains,
   searchTools,
 } from "../src/directory/listings.js";
+import {
+  BASE_NETWORK_MAINNET,
+  POLYGON_NETWORK,
+  SOLANA_MAINNET,
+} from "../src/chains/chains.js";
+import { SingleServerChecks } from "../src/directory/listed-server.js";
+import type { PayeeGuard } from "../src/payments/payee-guard.js";
+import { EVM_PAYEE, SOL_PAYEE } from "./helpers/fixtures.js";
+import type { PaymentRequirements } from "@x402/fetch";
 
 const entry = (over: Record<string, unknown> = {}) => ({
   id: "prices",
@@ -237,5 +249,259 @@ describe("the connect snippet", () => {
         paidmcp: { command: "npx", args: ["paidmcp-client", "directory"] },
       },
     });
+  });
+});
+
+describe("listed payment addresses", () => {
+  const WALLET = "0x4B0897b0513fdC7C541B6d9D7E929C4e5364D2dB";
+
+  test("payTo is read per chain and keyed by the network it is paid on", () => {
+    const [listing] = parseDirectory({
+      mcps: [
+        entry({
+          payTo: {
+            base: WALLET,
+            solana: SOL_PAYEE,
+            polygon: "0x1234",
+            avalanche: WALLET,
+            nochain: WALLET,
+            arbitrum: 42,
+          },
+        }),
+      ],
+    });
+    assert.deepEqual(listing.payTo, {
+      [BASE_NETWORK_MAINNET]: WALLET,
+      [SOLANA_MAINNET]: SOL_PAYEE,
+    });
+  });
+
+  test("a listing without payTo, or with nothing usable in it, has none", () => {
+    for (const payTo of [
+      undefined,
+      null,
+      "0xabc",
+      [WALLET],
+      { polygon: "x" },
+    ]) {
+      const [listing] = parseDirectory({ mcps: [entry({ payTo })] });
+      assert.equal(listing.id, "prices");
+      assert.equal("payTo" in listing, false, JSON.stringify(payTo));
+    }
+  });
+
+  test("only the listed address is paid on its chain; EVM case does not matter", () => {
+    const listing = {
+      name: "Crypto Prices",
+      payTo: { [BASE_NETWORK_MAINNET]: WALLET },
+    };
+    assert.equal(
+      listedPayeeRefusal(
+        listing,
+        BASE_NETWORK_MAINNET,
+        WALLET.toLowerCase(),
+        "USDC on Base",
+      ),
+      undefined,
+    );
+    assert.equal(
+      listedPayeeRefusal(
+        listing,
+        BASE_NETWORK_MAINNET,
+        EVM_PAYEE,
+        "USDC on Base",
+      ),
+      `Crypto Prices asks to be paid at ${EVM_PAYEE} on USDC on Base, but its directory listing gives ${WALLET} as its wallet there`,
+    );
+    // No listed address for the chain: no limit.
+    assert.equal(
+      listedPayeeRefusal(
+        listing,
+        POLYGON_NETWORK,
+        EVM_PAYEE,
+        "USDC on Polygon",
+      ),
+      undefined,
+    );
+    assert.equal(
+      listedPayeeRefusal(
+        { name: "x" },
+        BASE_NETWORK_MAINNET,
+        EVM_PAYEE,
+        "USDC on Base",
+      ),
+      undefined,
+    );
+  });
+
+  test("Solana addresses compare exactly", () => {
+    const listing = { name: "S", payTo: { [SOLANA_MAINNET]: SOL_PAYEE } };
+    assert.equal(
+      listedPayeeRefusal(listing, SOLANA_MAINNET, SOL_PAYEE, "USDC on Solana"),
+      undefined,
+    );
+    assert.ok(
+      listedPayeeRefusal(
+        listing,
+        SOLANA_MAINNET,
+        SOL_PAYEE.toLowerCase(),
+        "USDC on Solana",
+      ),
+    );
+  });
+
+  test("the listed price: unpriced tools are not paid, higher quotes are refused", () => {
+    assert.match(
+      listedPriceRefusal("t", undefined, 1n) ?? "",
+      /no listed price/,
+    );
+    assert.equal(listedPriceRefusal("t", 1000n, 1000n), undefined);
+    assert.equal(
+      listedPriceRefusal("t", 1000n, 1001n),
+      'the server asks $0.001001 for "t", more than its listed price of $0.001',
+    );
+  });
+
+  test("a server is found by its endpoint", () => {
+    const listings = parseDirectory({ mcps: [entry()] });
+    assert.equal(listingAt(listings, "https://prices.example")?.id, "prices");
+    assert.equal(listingAt(listings, "https://other.example"), undefined);
+  });
+});
+
+describe("run and call: the checks of a listed server", () => {
+  let http: HttpServer;
+  let url = "";
+  let broken = false;
+  let requests = 0;
+  const WALLET = "0x4B0897b0513fdC7C541B6d9D7E929C4e5364D2dB";
+
+  before(async () => {
+    http = createServer((_req, res) => {
+      requests += 1;
+      if (broken) {
+        res.statusCode = 500;
+        res.end("down");
+        return;
+      }
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ mcps: [entry({ payTo: { base: WALLET } })] }));
+    });
+    await new Promise<void>((r) => http.listen(0, "127.0.0.1", r));
+    url = `http://127.0.0.1:${(http.address() as AddressInfo).port}/directory.json`;
+  });
+  after(() => http.close());
+
+  const guarded: Array<{
+    payTo: string;
+    listedPayTo?: Record<string, string>;
+  }> = [];
+  const guard = {
+    check: async (
+      requirement: PaymentRequirements,
+      _asset: unknown,
+      ctx: { listedPayTo?: Record<string, string> },
+    ) => {
+      guarded.push({
+        payTo: String(requirement.payTo),
+        listedPayTo: ctx.listedPayTo,
+      });
+      return undefined;
+    },
+  } as unknown as PayeeGuard;
+  const base = { label: "USDC on Base" } as never;
+  const requirement = (payTo: string) =>
+    ({
+      network: BASE_NETWORK_MAINNET,
+      payTo,
+    }) as unknown as PaymentRequirements;
+
+  test("a listed server: the listed price and wallet apply", async () => {
+    const logs: string[] = [];
+    const checks = new SingleServerChecks("https://prices.example", {
+      guard,
+      log: (m) => logs.push(m),
+      directoryUrl: url,
+    });
+    await checks.announce();
+    assert.match(
+      logs[0],
+      /prices\.example is listed in the directory as "Crypto Prices"/,
+    );
+    await checks.scope.run("get_price", async () => {
+      assert.equal(await checks.quoteCheck(10_000n), undefined);
+      assert.match(
+        (await checks.quoteCheck(10_001n)) ?? "",
+        /^prices\.example is listed in the directory, and the server asks \$0\.010001 for "get_price", more than its listed price of \$0\.01$/,
+      );
+    });
+    await checks.scope.run("unlisted", async () => {
+      assert.match(
+        (await checks.quoteCheck(1n)) ?? "",
+        /"unlisted" has no listed price/,
+      );
+    });
+    assert.match(
+      (await checks.payeeCheck(requirement(EVM_PAYEE), base)) ?? "",
+      /Crypto Prices asks to be paid at 0x2222.* but its directory listing gives 0x4B08/,
+    );
+    guarded.length = 0;
+    assert.equal(await checks.payeeCheck(requirement(WALLET), base), undefined);
+    assert.deepEqual(guarded, [
+      { payTo: WALLET, listedPayTo: { [BASE_NETWORK_MAINNET]: WALLET } },
+    ]);
+  });
+
+  test("a server that is not listed: only the checks every payment gets", async () => {
+    const checks = new SingleServerChecks("https://other.example", {
+      guard,
+      log: () => {},
+      directoryUrl: url,
+    });
+    await checks.scope.run("get_price", async () => {
+      assert.equal(await checks.quoteCheck(10n ** 9n), undefined);
+    });
+    guarded.length = 0;
+    assert.equal(
+      await checks.payeeCheck(requirement(EVM_PAYEE), base),
+      undefined,
+    );
+    assert.deepEqual(guarded, [{ payTo: EVM_PAYEE, listedPayTo: undefined }]);
+  });
+
+  test("a directory that cannot be read limits nothing, says so once, and is not asked on every payment", async () => {
+    broken = true;
+    requests = 0;
+    const logs: string[] = [];
+    let now = 0;
+    const checks = new SingleServerChecks("https://prices.example", {
+      guard,
+      log: (m) => logs.push(m),
+      directoryUrl: url,
+      now: () => now,
+    });
+    await checks.scope.run("get_price", async () => {
+      assert.equal(await checks.quoteCheck(10n ** 9n), undefined);
+      assert.equal(await checks.quoteCheck(10n ** 9n), undefined);
+    });
+    assert.equal(requests, 1);
+    assert.equal(logs.length, 1);
+    assert.match(
+      logs[0],
+      /Could not read the directory .* the listed price and listed wallet of prices\.example are not checked/,
+    );
+    broken = false;
+    now = 10 * 60_000 + 1;
+    await checks.scope.run("get_price", async () => {
+      assert.ok(await checks.quoteCheck(10n ** 9n));
+    });
+  });
+
+  test("a local server is not looked up in the public directory", async () => {
+    const checks = new SingleServerChecks("http://localhost:4021", {
+      guard,
+      log: () => {},
+    });
+    assert.equal(await checks.listing(), undefined);
   });
 });

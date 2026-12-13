@@ -1,13 +1,5 @@
-import {
-  closeSync,
-  existsSync,
-  openSync,
-  readFileSync,
-  renameSync,
-  statSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { withFileLock } from "./lock.js";
 
 type LedgerFile = {
   version: 1;
@@ -19,8 +11,6 @@ type LedgerFile = {
 /** Which cap stopped a reservation. */
 export type Refusal = { refused: "daily" | "server" };
 
-const LOCK_TIMEOUT_MS = 5_000;
-const STALE_LOCK_MS = 30_000;
 const KEEP_DAYS = 14;
 
 /**
@@ -141,40 +131,7 @@ export class SpendLedger {
   }
 
   private withLock<T>(fn: () => T): T {
-    const lockPath = `${this.path}.lock`;
-    const deadline = Date.now() + LOCK_TIMEOUT_MS;
-    let fd: number | undefined;
-    while (fd === undefined) {
-      try {
-        fd = openSync(lockPath, "wx", 0o600);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-        try {
-          if (Date.now() - statSync(lockPath).mtimeMs > STALE_LOCK_MS) {
-            unlinkSync(lockPath);
-            continue;
-          }
-        } catch {
-          continue; // lock vanished between checks
-        }
-        if (Date.now() > deadline) {
-          throw new Error(
-            `Timed out waiting for spend ledger lock ${lockPath}`,
-          );
-        }
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
-      }
-    }
-    try {
-      return fn();
-    } finally {
-      closeSync(fd);
-      try {
-        unlinkSync(lockPath);
-      } catch {
-        // already removed
-      }
-    }
+    return withFileLock(this.path, "spend ledger", fn);
   }
 }
 

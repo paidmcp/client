@@ -1,3 +1,4 @@
+import { isAddress } from "@solana/kit";
 import type { PaymentRequirements } from "@x402/fetch";
 
 export const BASE_NETWORK_TESTNET = "eip155:84532" as const;
@@ -190,4 +191,69 @@ export function findAcceptedAsset(
         ? a.asset.toLowerCase() === asset.toLowerCase()
         : a.asset === asset),
   );
+}
+
+/** Every network the client can pay on, in either mode. */
+const KNOWN_NETWORKS: ReadonlySet<string> = new Set(
+  [...CHAINS.test, ...CHAINS.live].map((chain) => chain.network),
+);
+
+/**
+ * x402 v1 network names, and spellings sellers use for them, of the
+ * networks this client pays on.
+ */
+const NETWORK_NAMES: Record<string, Network> = {
+  base: BASE_NETWORK_MAINNET,
+  "base-mainnet": BASE_NETWORK_MAINNET,
+  "base-sepolia": BASE_NETWORK_TESTNET,
+  polygon: POLYGON_NETWORK,
+  "polygon-mainnet": POLYGON_NETWORK,
+  arbitrum: ARBITRUM_NETWORK,
+  "arbitrum-one": ARBITRUM_NETWORK,
+  optimism: OPTIMISM_NETWORK,
+  plasma: PLASMA_NETWORK,
+  solana: SOLANA_MAINNET,
+  "solana-mainnet": SOLANA_MAINNET,
+  "solana-devnet": SOLANA_DEVNET,
+};
+
+/**
+ * The CAIP-2 id of a network this client pays on, from its CAIP-2 id or its
+ * x402 v1 name. Undefined for any other network.
+ */
+export function knownNetwork(name: string): Network | undefined {
+  if (KNOWN_NETWORKS.has(name)) return name as Network;
+  return Object.hasOwn(NETWORK_NAMES, name.toLowerCase())
+    ? NETWORK_NAMES[name.toLowerCase()]
+    : undefined;
+}
+
+/**
+ * The mainnet network of a chain as directory.json names it ("base",
+ * "solana", ...). Undefined for a chain this client does not pay on.
+ */
+export function listedChainNetwork(chain: string): Network | undefined {
+  return CHAINS.live.find((c) => c.key === chain)?.network;
+}
+
+const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+const EVM_ZERO_ADDRESS = /^0x0{40}$/;
+
+/** Whether `address` can receive a payment on `network`. */
+export function isPayeeAddress(network: string, address: string): boolean {
+  if (network.startsWith("eip155:")) {
+    return EVM_ADDRESS.test(address) && !EVM_ZERO_ADDRESS.test(address);
+  }
+  return network.startsWith("solana:") && isAddress(address);
+}
+
+/**
+ * Whether two addresses on `network` are the same account: EVM addresses
+ * are hex, so case does not matter; Solana addresses are base58, where a
+ * different case is a different account.
+ */
+export function sameAddress(network: string, a: string, b: string): boolean {
+  return network.startsWith("eip155:")
+    ? a.toLowerCase() === b.toLowerCase()
+    : a === b;
 }

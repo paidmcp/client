@@ -3,11 +3,15 @@ import { type Signers, createSigners } from "../chains/keys.js";
 import {
   type UserConfig,
   getLedgerPath,
+  getPayeeChecksPath,
   getPayeesPath,
+  getSellerWalletsPath,
   loadConfig,
 } from "../config.js";
 import { SpendLedger } from "../payments/ledger.js";
+import { PayeeGuard } from "../payments/payee-guard.js";
 import { PayeeBook } from "../payments/payees.js";
+import { SellerWallets } from "../payments/seller-wallets.js";
 
 // stdout carries the MCP protocol: every log line must go to stderr.
 export const log = (message: string) => console.error(`[paidmcp] ${message}`);
@@ -19,6 +23,8 @@ export type Wallet = {
   ledger: SpendLedger;
   /** Set when the user turned on confirmPayeeChange. */
   payees?: PayeeBook;
+  /** Checks every payment address: sanctions, frozen, the seller's file. */
+  guard: PayeeGuard;
 };
 
 /** Loads the config, derives the keys and reads the balances once. */
@@ -43,5 +49,10 @@ export async function openWallet(): Promise<Wallet> {
     balances,
     ledger: new SpendLedger(getLedgerPath()),
     payees: cfg.confirmPayeeChange ? new PayeeBook(getPayeesPath()) : undefined,
+    guard: new PayeeGuard({
+      sellerWallets: new SellerWallets(getSellerWalletsPath()),
+      statusCachePath: getPayeeChecksPath(),
+      log,
+    }),
   };
 }

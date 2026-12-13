@@ -56,7 +56,19 @@ export type PaymentClientOptions = {
    * An extra check on the amount about to be paid, run before anything is
    * reserved. Returns why the payment is refused, or undefined to allow it.
    */
-  quoteCheck?: (amountAtomic: bigint) => string | undefined;
+  quoteCheck?: (
+    amountAtomic: bigint,
+  ) => string | undefined | Promise<string | undefined>;
+  /**
+   * A check on the address about to be paid (listed address, sanctions,
+   * frozen wallets, the seller's wallet file; see PayeeGuard), run before
+   * anything is reserved. Returns why the payment is refused, or undefined
+   * to allow it.
+   */
+  payeeCheck?: (
+    requirement: PaymentRequirements,
+    asset: AcceptedAsset,
+  ) => string | undefined | Promise<string | undefined>;
 };
 
 /**
@@ -126,11 +138,19 @@ export function createPaymentClient(opts: PaymentClientOptions): x402Client {
         reason: `${formatUsd(amount)} is above your per-call cap (maxPerCallUsdt)`,
       };
     }
-    const quoteRefusal = opts.quoteCheck?.(amount);
+    const quoteRefusal = await opts.quoteCheck?.(amount);
     if (quoteRefusal) {
       return { abort: true, reason: `Refused: ${quoteRefusal}` };
     }
-    // Reserve before anything awaits, so parallel calls cannot overshoot.
+    const payeeRefusal = await opts.payeeCheck?.(requirement, asset);
+    if (payeeRefusal) {
+      return {
+        abort: true,
+        reason: `Refused: ${payeeRefusal}. Nothing was paid.`,
+      };
+    }
+    // From here to the reservation nothing awaits, so parallel calls cannot
+    // overshoot the caps.
     if (session.reservedAtomic + amount > maxSessionAtomic) {
       return {
         abort: true,
