@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # create the tag and GitHub Release
-      id-token: write # npm provenance
+      id-token: write # npm trusted publishing and provenance
     env:
       # Untrusted input is passed through env, never pasted into scripts.
       RELEASE_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.sha }}
@@ -108,11 +108,11 @@ jobs:
       - uses: actions/setup-node@v7
         if: steps.plan.outputs.skip == 'false'
         with:
-          node-version: "22"
-          # Newest 22.x, so security releases apply even when the runner caches an older one.
+          # Trusted publishing needs npm 11.5.1 or newer, which comes with Node 24.
+          node-version: "24"
           check-latest: true
           registry-url: "https://registry.npmjs.org"
-          cache: npm
+          package-manager-cache: false # no shared cache in a release build
 
       - name: Install and check
         if: steps.plan.outputs.skip == 'false'
@@ -120,12 +120,12 @@ jobs:
           npm ci
           npm run check
 
+      # No npm token: npm trusts this workflow file by name, see CONTRIBUTING.md.
       - name: Publish to npm
         if: steps.plan.outputs.skip == 'false' && steps.plan.outputs.published == 'false'
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_DIST_TAG: ${{ steps.plan.outputs.npm_dist_tag }}
-        run: npm publish --provenance --access public --tag "$NPM_DIST_TAG"
+        run: npm publish --access public --tag "$NPM_DIST_TAG"
 
       - name: Create tag and GitHub Release
         if: steps.plan.outputs.skip == 'false' && steps.plan.outputs.released == 'false'
